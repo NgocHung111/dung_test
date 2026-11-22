@@ -6,6 +6,27 @@ bool StepCounter::processSample(const IMUData& data, unsigned long currentTime) 
         return false;
     }
 
+    recentAccelMagnitude[activityWindowIndex] = data.accel_mag;
+    const float gyroMagnitude =
+        sqrtf(data.gx * data.gx + data.gy * data.gy + data.gz * data.gz);
+    recentGyroMagnitude[activityWindowIndex] = gyroMagnitude;
+    activityWindowIndex = (activityWindowIndex + 1) % ACTIVITY_WINDOW_SIZE;
+    if (activityWindowCount < ACTIVITY_WINDOW_SIZE) {
+        activityWindowCount++;
+    }
+
+    if (isLikelyNoise()) {
+        if (noiseConfirmedSince == 0) {
+            noiseConfirmedSince = currentTime;
+        } else if (currentTime - noiseConfirmedSince >= 600UL) {
+            wasAboveThreshold = false;
+            baseline += STEP_BASELINE_ALPHA * (data.accel_mag - baseline);
+            return false;
+        }
+    } else {
+        noiseConfirmedSince = 0;
+    }
+
     if (!baselineInitialized) {
         baseline = data.accel_mag;
         baselineInitialized = true;
@@ -38,22 +59,19 @@ bool StepCounter::processSample(const IMUData& data, unsigned long currentTime) 
     return isStep;
 }
 
-bool StepCounter::isWalkingMotion(const IMUData& data) const
+
+bool StepCounter::isLikelyNoise() const
 {
     if (activityWindowCount < ACTIVITY_WINDOW_SIZE) {
-        return true;
+        return false;
     }
 
     float gyroValues[ACTIVITY_WINDOW_SIZE];
     float accelValues[ACTIVITY_WINDOW_SIZE];
-    float gyroSum = 0.0f;
-    float accelSum = 0.0f;
 
     for (uint8_t i = 0; i < ACTIVITY_WINDOW_SIZE; i++) {
         gyroValues[i] = recentGyroMagnitude[i];
         accelValues[i] = recentAccelMagnitude[i];
-        gyroSum += gyroValues[i];
-        accelSum += accelValues[i];
     }
 
     for (uint8_t i = 0; i < ACTIVITY_WINDOW_SIZE - 1; i++) {
@@ -69,7 +87,6 @@ bool StepCounter::isWalkingMotion(const IMUData& data) const
     const float medianGyro =
         (gyroValues[ACTIVITY_WINDOW_SIZE / 2 - 1] +
          gyroValues[ACTIVITY_WINDOW_SIZE / 2]) / 2.0f;
-    const float meanAccel = accelSum / ACTIVITY_WINDOW_SIZE;
 
     float accelMin = accelValues[0];
     float accelMax = accelValues[0];
@@ -77,19 +94,8 @@ bool StepCounter::isWalkingMotion(const IMUData& data) const
         if (accelValues[i] < accelMin) accelMin = accelValues[i];
         if (accelValues[i] > accelMax) accelMax = accelValues[i];
     }
-    const float accelRange = accelMax - accelMin;
 
-    if (medianGyro > 150.0f) {
-        return false;
-    }
-    if (accelRange > 1.20f) {
-        return false;
-    }
-    if (meanAccel < 0.75f || meanAccel > 1.35f) {
-        return false;
-    }
-
-    return true;
+    return medianGyro > 160.0f || (accelMax - accelMin) > 1.80f;
 }
 
 uint8_t StepCounter::getRecentStepIntervals(
@@ -123,9 +129,7 @@ void StepCounter::reset() {
     nextIntervalIndex = 0;
     activityWindowIndex = 0;
     activityWindowCount = 0;
-    candidateCount = 0;
-    hasPreviousCandidate = false;
-    lastCandidateTime = 0;
+    noiseConfirmedSince = 0;
     for (uint8_t i = 0; i < ACTIVITY_WINDOW_SIZE; i++) {
         recentAccelMagnitude[i] = 0.0f;
         recentGyroMagnitude[i] = 0.0f;

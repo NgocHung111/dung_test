@@ -23,12 +23,9 @@ private:
     float recentGyroMagnitude[ACTIVITY_WINDOW_SIZE] = {};
     uint8_t activityWindowIndex = 0;
     uint8_t activityWindowCount = 0;
+    unsigned long noiseConfirmedSince = 0;
 
-    bool isWalkingMotion(const IMUData& data) const;
-
-    bool hasPreviousCandidate = false;
-    unsigned long lastCandidateTime = 0;
-    uint8_t candidateCount = 0;
+    bool isLikelyNoise() const;
 
 public:
     bool processSample(const IMUData& data, unsigned long currentTime);
