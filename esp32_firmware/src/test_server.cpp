@@ -28,11 +28,17 @@ a{display:block;text-align:center;margin-top:16px;color:#4268de}
 <div class="grid"><div><div class="muted">Số bước</div><div class="metric" id="steps">0</div></div>
 <div><div class="muted">Trạng thái</div><div class="metric" id="state">Sẵn sàng</div></div></div>
 <label for="test">Bài kiểm tra</label><select id="test">
-<option value="WALK_10">Đi 10 bước</option><option value="WALK_20">Đi 20 bước</option>
-<option value="WALK_50">Đi 50 bước</option><option value="STANDING">Đứng yên</option>
-<option value="STANDING_SHAKE">Đứng rung chân</option><option value="SITTING_SHAKE">Ngồi rung chân</option>
-<option value="SITTING_STILL">Ngồi yên không rung</option><option value="LEG_SWING">Vung chân không đi</option>
-<option value="SITTING">Ngồi xuống/đứng lên</option><option value="LYING">Nằm xuống/ngồi dậy</option>
+<option value="WALK_10_RIGHT_NORMAL_START_RIGHT">Đi 10 bước — chân phải bước đầu — tốc độ bình thường</option>
+<option value="WALK_20_RIGHT_NORMAL_START_RIGHT">Đi 20 bước — chân phải bước đầu — tốc độ bình thường</option>
+<option value="WALK_50_RIGHT_NORMAL_START_RIGHT">Đi 50 bước — chân phải bước đầu — tốc độ bình thường</option>
+<option value="STANDING_SHAKE_RIGHT_NORMAL">Đứng rung chân phải — rung bình thường</option>
+<option value="SITTING_SHAKE_RIGHT_NORMAL">Ngồi rung chân phải — rung bình thường</option>
+<option value="SITTING_SHAKE_RIGHT_CROSSED_NORMAL">Ngồi gác chân rồi rung chân phải — rung bình thường</option>
+<option value="LEG_SWING_RIGHT_NORMAL">Vung/vơ chân phải — bình thường</option>
+<option value="SITTING_STILL_RIGHT">Ngồi yên không rung — chân phải</option>
+<option value="STANDING">Đứng yên</option>
+<option value="SITTING">Ngồi xuống/đứng lên</option>
+<option value="LYING">Nằm xuống/ngồi dậy</option>
 <option value="FALL_TEST">Mô phỏng té có an toàn</option></select>
 <div class="grid" style="margin-top:14px"><button id="start">Bắt đầu</button>
 <button id="stop" class="secondary">Dừng</button></div>
@@ -141,7 +147,7 @@ bool TestServer::startTest(const String& requestedTestId)
     if (!logFile) {
         return false;
     }
-    logFile.println("test_id,timestamp_ms,ax,ay,az,gx,gy,gz,accel_mag,step_event,step_count,fall_state");
+    logFile.println("test_id,timestamp_ms,ax,ay,az,gx,gy,gz,accel_mag,step_event,step_count,fall_state,ankle_side,speed,starting_foot,expected_steps");
     logFile.flush();
     testId = requestedTestId;
     loggedSamples = 0;
@@ -252,12 +258,18 @@ void TestServer::logSample(const IMUData& data, bool stepDetected,
         Serial.println("[TEST] Log reached its size limit; test stopped.");
         return;
     }
-    logFile.printf("%s,%lu,%.6f,%.6f,%.6f,%.3f,%.3f,%.3f,%.6f,%u,%lu,%s\n",
+    const uint16_t expectedSteps =
+        testId.startsWith("WALK_10") ? 10U :
+        testId.startsWith("WALK_20") ? 20U :
+        testId.startsWith("WALK_50") ? 50U : 0U;
+    const char* startingFoot =
+        testId.indexOf("RIGHT") >= 0 ? "RIGHT" : "N/A";
+    logFile.printf("%s,%lu,%.6f,%.6f,%.6f,%.3f,%.3f,%.3f,%.6f,%u,%lu,%s,RIGHT,NORMAL,%s,%u\n",
                    testId.c_str(), millis(), data.ax, data.ay, data.az,
                    data.gx, data.gy, data.gz, data.accel_mag,
                    stepDetected ? 1U : 0U,
                    static_cast<unsigned long>(stepCount),
-                   fallStateName(fallState));
+                   fallStateName(fallState), startingFoot, expectedSteps);
     loggedSamples++;
     if ((loggedSamples % 25U) == 0U) {
         logFile.flush();
