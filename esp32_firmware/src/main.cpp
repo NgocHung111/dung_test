@@ -411,7 +411,9 @@ void loop() {
         stepCounter.reset();
         fallDetector.reset();
         isAlerting = false;
+#if ENABLE_FALL_BUZZER
         digitalWrite(BUZZER_PIN, LOW);
+#endif
         lastReportedStepCount = 0;
         Serial.println("[TEST] Step counter reset for a new test.");
     }
@@ -487,18 +489,22 @@ void loop() {
         if (fallState == FALL_CONFIRMED) {
             isAlerting = true;
             alertStartTime = now;
+#if ENABLE_FALL_BUZZER
             digitalWrite(BUZZER_PIN, HIGH);
+#endif
             Serial.printf(
-                "[ALERT] Buzzer ON; bat dau dem nguoc %lu giay de huy canh bao.\n",
+                "[ALERT] Fall confirmed; bat dau dem nguoc %lu giay de huy canh bao.\n",
                 static_cast<unsigned long>(CONFIRMATION_TIMEOUT / 1000UL));
             Serial.println("Fall detected. Press the button within 15 seconds to cancel.");
         }
     } else {
         if (buttonPressed(now)) {
             Serial.println(
-                "[BUTTON] Da bam nut huy canh bao! Tat Buzzer và reset State Machine.");
+                "[BUTTON] Da bam nut huy canh bao! Ket thuc dem va reset State Machine.");
             isAlerting = false;
+#if ENABLE_FALL_BUZZER
             digitalWrite(BUZZER_PIN, LOW);
+#endif
             fallDetector.reset();
             Serial.println("Fall alert canceled by user.");
         } else if (now - alertStartTime >= CONFIRMATION_TIMEOUT) {
@@ -506,7 +512,9 @@ void loop() {
                 "[ALERT] Het 15s dem nguoc! Dang quet danh sach Wi-Fi BSSID "
                 "va gui request POST den Backend %s.\n",
                 SERVER_URL);
+#if ENABLE_FALL_BUZZER
             digitalWrite(BUZZER_PIN, LOW);
+#endif
             sendAlertToBackend();
             isAlerting = false;
             fallDetector.reset();

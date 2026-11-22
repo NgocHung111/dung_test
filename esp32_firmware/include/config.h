@@ -15,6 +15,7 @@
 #define SCL_PIN 9
 #define LSM6DS3_I2C_ADDRESS 0x6B
 #define BUZZER_PIN 5
+#define ENABLE_FALL_BUZZER 0
 #define BUTTON_PIN 4
 
 // Processing intervals and thresholds (acceleration in g, gyroscope in dps).
