@@ -117,6 +117,33 @@ class AuthenticationAndTelemetryTests(unittest.TestCase):
         self.assertEqual(history[0].gait.cadence_steps_per_minute, 60.0)
         self.assertIsNotNone(history[0].timestamp_utc)
 
+    def test_history_recalculates_legacy_gait_metrics_after_a_pause(self) -> None:
+        record = TelemetryHistoryItem(
+            received=True,
+            event="STEP_UPDATE",
+            steps=20,
+            gait=GaitMetrics(
+                step_intervals_ms=[900, 1000, 300000, 700, 800, 900],
+                cadence_steps_per_minute=1.0,
+                mean_step_interval_ms=50000.0,
+                variability_cv_percent=100.0,
+            ),
+            location=None,
+            location_error=None,
+            telegram_sent=False,
+            timestamp_utc=datetime.now(timezone.utc),
+            device_id=self.user.device_id,
+        )
+        _store_telemetry_record(record, self.user.device_id)
+
+        history = get_telemetry_history(limit=1, current_user=self.user)
+        gait = history[0].gait
+
+        self.assertEqual(gait.step_intervals_ms, [700.0, 800.0, 900.0])
+        self.assertEqual(gait.mean_step_interval_ms, 800.0)
+        self.assertEqual(gait.cadence_steps_per_minute, 75.0)
+        self.assertEqual(gait.ignored_pause_count, 1)
+
     def test_history_is_scoped_to_the_authenticated_device(self) -> None:
         self._receive(Telemetry(event="STEP_UPDATE", steps=2))
         other_record = TelemetryHistoryItem(

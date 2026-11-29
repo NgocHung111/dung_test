@@ -816,6 +816,84 @@
       .purple-dot { background: #9670e8; }
       .gait-legend { gap: 13px; }
       .gait-legend span { display: inline-flex; align-items: center; gap: 5px; }
+      .gait-assessment {
+        margin-top: 15px;
+        padding: 13px;
+        border: 1px solid #e8edf4;
+        border-radius: 10px;
+        background: #fbfcfe;
+      }
+      .gait-assessment-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .gait-assessment-heading .eyebrow { margin-bottom: 4px; }
+      .gait-assessment-heading h3 {
+        margin: 0;
+        color: #34425a;
+        font-family: "Manrope", sans-serif;
+        font-size: 13px;
+      }
+      .gait-assessment-status {
+        padding: 6px 9px;
+        border-radius: 20px;
+        color: #718097;
+        background: #eef1f5;
+        font-size: 9px;
+        font-weight: 700;
+        text-align: center;
+      }
+      .gait-assessment[data-state="stable"] .gait-assessment-status {
+        color: #258d6d;
+        background: #eaf7f1;
+      }
+      .gait-assessment[data-state="attention"] .gait-assessment-status {
+        color: #a56d29;
+        background: #fff3df;
+      }
+      .gait-assessment[data-state="observe"] .gait-assessment-status {
+        color: #5e6f91;
+        background: #edf1fa;
+      }
+      .gait-assessment-message {
+        margin: 9px 0 0;
+        color: #69778d;
+        font-size: 10px;
+        line-height: 1.5;
+      }
+      .gait-assessment-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 7px;
+        margin-top: 10px;
+      }
+      .gait-assessment-grid > div {
+        display: grid;
+        min-width: 0;
+        gap: 4px;
+        padding: 8px;
+        border: 1px solid #edf0f5;
+        border-radius: 7px;
+        background: white;
+      }
+      .gait-assessment-grid span {
+        color: #8793a5;
+        font-size: 8px;
+      }
+      .gait-assessment-grid strong {
+        overflow-wrap: anywhere;
+        color: #46556d;
+        font-size: 10px;
+        font-weight: 700;
+      }
+      .gait-assessment-note {
+        margin: 9px 0 0;
+        color: #99a4b3;
+        font-size: 8px;
+        line-height: 1.5;
+      }
       .map-panel { padding-bottom: 13px; }
       .map-heading { align-items: center; margin-bottom: 14px; }
       .panel-subtitle { margin: 5px 0 0; color: #99a4b3; font-size: 10px; }
@@ -1275,6 +1353,8 @@
         .contacts-form input, .contacts-form button { width: 100%; }
         .chart-wrap { height: 205px; margin-top: 12px; }
         .gait-legend { gap: 8px; font-size: 8px; }
+        .gait-assessment-grid { grid-template-columns: 1fr; }
+        .gait-assessment-heading { align-items: flex-start; flex-direction: column; }
         .map-frame { height: 205px; }
         .map-heading { align-items: flex-start; flex-direction: column; }
         .phone-location-panel { grid-template-columns: 1fr; }
@@ -1565,6 +1645,50 @@
               <span><i class="legend-dot orange-dot"></i>Khoảng bước</span>
               <span><i class="legend-dot purple-dot"></i>CV%</span>
             </div>
+            <section
+              class="gait-assessment"
+              id="gait-assessment"
+              data-state="insufficient"
+              aria-labelledby="gait-assessment-title"
+            >
+              <div class="gait-assessment-heading">
+                <div>
+                  <p class="eyebrow">THEO DÕI DÀI HẠN</p>
+                  <h3 id="gait-assessment-title">Đánh giá tương đối</h3>
+                </div>
+                <span
+                  class="gait-assessment-status"
+                  id="gait-assessment-status"
+                  role="status"
+                  aria-live="polite"
+                >
+                  Đang thu thập dữ liệu
+                </span>
+              </div>
+              <p class="gait-assessment-message" id="gait-assessment-message">
+                Cần dữ liệu đi bộ hợp lệ để tạo mức nền cá nhân.
+              </p>
+              <div class="gait-assessment-grid">
+                <div>
+                  <span>Cadence: nền → gần đây</span>
+                  <strong id="gait-assessment-cadence">—</strong>
+                </div>
+                <div>
+                  <span>Khoảng bước: nền → gần đây</span>
+                  <strong id="gait-assessment-interval">—</strong>
+                </div>
+                <div>
+                  <span>CV: nền → gần đây</span>
+                  <strong id="gait-assessment-cv">—</strong>
+                </div>
+              </div>
+              <p class="gait-assessment-note">
+                So sánh 7 ngày nền với 3 ngày đo hợp lệ gần nhất trong 7 ngày qua.
+                Khoảng bước trên 3 giây được xem là nghỉ và không dùng để tính.
+                Ngưỡng thử nghiệm: cadence giảm ≥20% hoặc CV tăng ≥15 điểm ở ít nhất
+                2/3 ngày; không phải chẩn đoán y khoa.
+              </p>
+            </section>
           </article>
         </section>
 
@@ -2476,6 +2600,16 @@
         const HISTORY_URL = "/api/telemetry/history";
         const CONTACTS_URL = "/api/contacts";
         const POLL_INTERVAL_MS = 500;
+        const DAY_MS = 24 * 60 * 60 * 1000;
+        const GAIT_BASELINE_DAYS = 7;
+        const GAIT_RECENT_DAYS = 3;
+        const GAIT_RECENT_WINDOW_DAYS = 7;
+        const GAIT_LOOKBACK_DAYS = 30;
+        const GAIT_MIN_DAILY_SAMPLES = 10;
+        const GAIT_MIN_INTERVALS_PER_SAMPLE = 5;
+        const GAIT_MAX_STEP_INTERVAL_MS = 3000;
+        const GAIT_CADENCE_DROP_THRESHOLD_PERCENT = 20;
+        const GAIT_CV_INCREASE_THRESHOLD_POINTS = 15;
         const numberFormat = new Intl.NumberFormat("vi-VN");
         let stepsChart;
         let gaitChart;
@@ -2483,6 +2617,8 @@
         let lastTelemetryRecords = [];
         let historyLoaded = false;
         let resetPendingSince = null;
+        let gaitAssessmentCacheKey = null;
+        let gaitAssessmentCache = null;
         let fallHistoryDateRange = null;
         let fallHistorySelection = null;
         let fallHistoryCalendarMonth = new Date();
@@ -2570,6 +2706,267 @@
               Number.isFinite(Number(value))
             );
           });
+        }
+
+        function median(values) {
+          const sorted = values.slice().sort(function (left, right) {
+            return left - right;
+          });
+          const middle = Math.floor(sorted.length / 2);
+          return sorted.length % 2
+            ? sorted[middle]
+            : (sorted[middle - 1] + sorted[middle]) / 2;
+        }
+
+        function getDailyGaitMetrics(records, nowMs) {
+          const cutoff = nowMs - GAIT_LOOKBACK_DAYS * DAY_MS;
+          const buckets = new Map();
+          records.forEach(function (record) {
+            if (record.event && record.event !== "STEP_UPDATE") {
+              return;
+            }
+            const timestamp = Date.parse(record.timestamp_utc);
+            const gait = record.gait || {};
+            const intervals = gait.step_intervals_ms;
+            const cadence = Number(gait.cadence_steps_per_minute);
+            const meanInterval = Number(gait.mean_step_interval_ms);
+            const cv = Number(gait.variability_cv_percent);
+            if (
+              !Number.isFinite(timestamp) ||
+              timestamp < cutoff ||
+              timestamp > nowMs ||
+              !Array.isArray(intervals) ||
+              intervals.length < GAIT_MIN_INTERVALS_PER_SAMPLE ||
+              !Number.isFinite(cadence) ||
+              cadence <= 0 ||
+              !Number.isFinite(meanInterval) ||
+              meanInterval <= 0 ||
+              !Number.isFinite(cv) ||
+              cv < 0
+            ) {
+              return;
+            }
+
+            const date = new Date(timestamp);
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, "0");
+            const day = String(date.getDate()).padStart(2, "0");
+            const key = year + "-" + month + "-" + day;
+            let bucket = buckets.get(key);
+            if (!bucket) {
+              bucket = {
+                start: new Date(year, date.getMonth(), date.getDate()).getTime(),
+                cadence: [],
+                interval: [],
+                cv: [],
+              };
+              buckets.set(key, bucket);
+            }
+            bucket.cadence.push(cadence);
+            bucket.interval.push(meanInterval);
+            bucket.cv.push(cv);
+          });
+
+          return Array.from(buckets.values())
+            .filter(function (bucket) {
+              return bucket.cadence.length >= GAIT_MIN_DAILY_SAMPLES;
+            })
+            .map(function (bucket) {
+              return {
+                start: bucket.start,
+                cadence: median(bucket.cadence),
+                interval: median(bucket.interval),
+                cv: median(bucket.cv),
+              };
+            })
+            .sort(function (left, right) {
+              return left.start - right.start;
+            });
+        }
+
+        function aggregateDailyGaitMetrics(days) {
+          return {
+            cadence: median(
+              days.map(function (day) {
+                return day.cadence;
+              })
+            ),
+            interval: median(
+              days.map(function (day) {
+                return day.interval;
+              })
+            ),
+            cv: median(
+              days.map(function (day) {
+                return day.cv;
+              })
+            ),
+          };
+        }
+
+        function getRelativeGaitAssessment(records, nowMs) {
+          const days = getDailyGaitMetrics(records, nowMs);
+          const currentDate = new Date(nowMs);
+          const recentCutoff = new Date(
+            currentDate.getFullYear(),
+            currentDate.getMonth(),
+            currentDate.getDate() - GAIT_RECENT_WINDOW_DAYS + 1
+          ).getTime();
+          const recentDays = days.filter(function (day) {
+            return day.start >= recentCutoff && day.start <= nowMs;
+          });
+          const currentDays = recentDays.slice(-GAIT_RECENT_DAYS);
+          if (currentDays.length < GAIT_RECENT_DAYS) {
+            return {
+              state: "insufficient",
+              status: "Đang thu thập dữ liệu",
+              message:
+                "Cần ít nhất 3 ngày đo hợp lệ trong 7 ngày qua; mỗi ngày cần tối thiểu 10 mẫu đi bộ.",
+              baseline: null,
+              recent: currentDays.length
+                ? aggregateDailyGaitMetrics(currentDays)
+                : null,
+            };
+          }
+
+          const baselineDays = days
+            .filter(function (day) {
+              return day.start < recentCutoff;
+            })
+            .slice(-GAIT_BASELINE_DAYS);
+          const recent = aggregateDailyGaitMetrics(currentDays);
+          if (baselineDays.length < GAIT_BASELINE_DAYS) {
+            return {
+              state: "insufficient",
+              status: "Đang thu thập mức nền",
+              message:
+                "Đã có dữ liệu gần đây; cần thêm 7 ngày đo hợp lệ trước đó để tạo mức nền cá nhân.",
+              baseline: null,
+              recent: recent,
+            };
+          }
+
+          const baseline = aggregateDailyGaitMetrics(baselineDays);
+          const warningDays = currentDays.filter(function (day) {
+            const cadenceDropPercent =
+              ((baseline.cadence - day.cadence) / baseline.cadence) * 100;
+            const cvIncreasePoints = day.cv - baseline.cv;
+            return (
+              cadenceDropPercent >= GAIT_CADENCE_DROP_THRESHOLD_PERCENT ||
+              cvIncreasePoints >= GAIT_CV_INCREASE_THRESHOLD_POINTS
+            );
+          }).length;
+          const remainsNearBaseline = currentDays.every(function (day) {
+            const cadenceDropPercent =
+              ((baseline.cadence - day.cadence) / baseline.cadence) * 100;
+            const cvIncreasePoints = day.cv - baseline.cv;
+            return cadenceDropPercent < 10 && cvIncreasePoints < 10;
+          });
+
+          if (warningDays >= 2) {
+            return {
+              state: "attention",
+              status: "Có thay đổi cần lưu ý",
+              message:
+                warningDays +
+                "/3 ngày đo gần nhất có cadence giảm ít nhất 20% hoặc CV tăng ít nhất 15 điểm so với mức nền. Đây là lời nhắc nên hỏi thăm, không phải kết luận y tế.",
+              baseline: baseline,
+              recent: recent,
+            };
+          }
+          if (remainsNearBaseline) {
+            return {
+              state: "stable",
+              status: "Gần mức nền cá nhân",
+              message:
+                "Các chỉ số gần với mức nền trong cả 3 ngày đo hợp lệ gần nhất.",
+              baseline: baseline,
+              recent: recent,
+            };
+          }
+          return {
+            state: "observe",
+            status: "Theo dõi thêm",
+            message:
+              "Có dao động nhưng chưa lặp lại đủ để báo thay đổi rõ; tiếp tục theo dõi các ngày tới.",
+            baseline: baseline,
+            recent: recent,
+          };
+        }
+
+        function formatAssessmentComparison(
+          baselineValue, recentValue, unit, isPercentagePoint
+        ) {
+          if (baselineValue === null || recentValue === null) {
+            return "—";
+          }
+          const difference = recentValue - baselineValue;
+          const signedDifference =
+            (difference > 0 ? "+" : "") + formatMetric(difference, 1);
+          const change = isPercentagePoint
+            ? signedDifference + " điểm"
+            : (baselineValue === 0
+                ? "—"
+                : (difference > 0 ? "+" : "") +
+                  formatMetric((difference / baselineValue) * 100, 1) +
+                  "%");
+          return (
+            formatMetric(baselineValue, 1) +
+            " → " +
+            formatMetric(recentValue, 1) +
+            " " +
+            unit +
+            " (" +
+            change +
+            ")"
+          );
+        }
+
+        function updateGaitAssessment(records) {
+          const latest = records.length ? records[records.length - 1] : null;
+          const cacheKey = [
+            records.length,
+            latest ? latest.timestamp_utc : "",
+            new Date().toDateString(),
+          ].join(":");
+          if (cacheKey !== gaitAssessmentCacheKey) {
+            gaitAssessmentCache = getRelativeGaitAssessment(records, Date.now());
+            gaitAssessmentCacheKey = cacheKey;
+          }
+          const assessment = gaitAssessmentCache;
+          const panel = document.getElementById("gait-assessment");
+          panel.dataset.state = assessment.state;
+          document.getElementById("gait-assessment-status").textContent =
+            assessment.status;
+          document.getElementById("gait-assessment-message").textContent =
+            assessment.message;
+          document.getElementById("gait-assessment-cadence").textContent =
+            assessment.baseline && assessment.recent
+              ? formatAssessmentComparison(
+                  assessment.baseline.cadence,
+                  assessment.recent.cadence,
+                  "bước/phút",
+                  false
+                )
+              : "—";
+          document.getElementById("gait-assessment-interval").textContent =
+            assessment.baseline && assessment.recent
+              ? formatAssessmentComparison(
+                  assessment.baseline.interval,
+                  assessment.recent.interval,
+                  "ms",
+                  false
+                )
+              : "—";
+          document.getElementById("gait-assessment-cv").textContent =
+            assessment.baseline && assessment.recent
+              ? formatAssessmentComparison(
+                  assessment.baseline.cv,
+                  assessment.recent.cv,
+                  "%",
+                  true
+                )
+              : "—";
         }
 
         function setConnectionState(state, message) {
@@ -3088,6 +3485,7 @@
             ordered,
             gaitRange
           ).filter(hasGaitData);
+          updateGaitAssessment(ordered);
           gaitChart.data.labels = measured.map(function (record) {
             return toDateLabel(record, gaitRange);
           });
@@ -3781,6 +4179,7 @@
                 y1: {
                   ...commonOptions.scales.y,
                   position: "right",
+                  max: GAIT_MAX_STEP_INTERVAL_MS,
                   grid: { drawOnChartArea: false },
                 },
                 y2: {

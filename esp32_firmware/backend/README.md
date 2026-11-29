@@ -141,3 +141,6 @@ Telegram alerts; `FALL_DETECTED` retains fall notification and location
 behavior. To calculate gait metrics, send either `step_timestamps_ms` or
 `step_intervals_ms`, in milliseconds. If timing is absent, gait metrics are
 `null`; aggregate step counts alone cannot determine cadence or variability.
+Intervals over 3000 ms are treated as pauses between walking bouts. Metrics use
+only the latest continuous bout, so a pause does not inflate cadence intervals
+or CV. This is a conservative data-cleaning heuristic, not a medical threshold.

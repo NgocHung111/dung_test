@@ -567,13 +567,18 @@ def _delete_alert_contact(contact_id: int, device_id: str) -> None:
 def _read_telemetry_history(
     limit: int | None, device_id: str, since: datetime | None = None
 ) -> list[TelemetryHistoryItem]:
+    def normalize_gait(record: TelemetryHistoryItem) -> TelemetryHistoryItem:
+        gait = analyze_gait(step_intervals_ms=record.gait.step_intervals_ms)
+        return record.model_copy(update={"gait": gait})
+
     if not DATABASE_URL:
         records = [
             record for record in telemetry_history if record.device_id == device_id
         ]
         if since is not None:
             records = [record for record in records if record.timestamp_utc >= since]
-        return records if limit is None else records[-limit:]
+        selected = records if limit is None else records[-limit:]
+        return [normalize_gait(record) for record in selected]
 
     import psycopg
 
@@ -624,8 +629,10 @@ def _read_telemetry_history(
     except psycopg.Error as exc:
         raise TelemetryStorageError("Could not read telemetry history.") from exc
     return [
-        TelemetryHistoryItem.model_validate(row[0]).model_copy(
-            update={"device_id": device_id}
+        normalize_gait(
+            TelemetryHistoryItem.model_validate(row[0]).model_copy(
+                update={"device_id": device_id}
+            )
         )
         for row in reversed(rows)
     ]
