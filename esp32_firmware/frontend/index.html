@@ -816,9 +816,14 @@
       .purple-dot { background: #9670e8; }
       .gait-legend { gap: 13px; }
       .gait-legend span { display: inline-flex; align-items: center; gap: 5px; }
+      .gait-chart-caption {
+        margin: 6px 0 0;
+        color: #99a4b3;
+        font-size: 9px;
+      }
       .gait-assessment {
         margin-top: 15px;
-        padding: 13px;
+        padding: 16px;
         border: 1px solid #e8edf4;
         border-radius: 10px;
         background: #fbfcfe;
@@ -841,7 +846,7 @@
         border-radius: 20px;
         color: #718097;
         background: #eef1f5;
-        font-size: 9px;
+        font-size: 10px;
         font-weight: 700;
         text-align: center;
       }
@@ -860,39 +865,39 @@
       .gait-assessment-message {
         margin: 9px 0 0;
         color: #69778d;
-        font-size: 10px;
-        line-height: 1.5;
+        font-size: 11px;
+        line-height: 1.6;
       }
       .gait-assessment-grid {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 7px;
-        margin-top: 10px;
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        gap: 9px;
+        margin-top: 12px;
       }
       .gait-assessment-grid > div {
         display: grid;
         min-width: 0;
-        gap: 4px;
-        padding: 8px;
+        gap: 6px;
+        padding: 10px;
         border: 1px solid #edf0f5;
         border-radius: 7px;
         background: white;
       }
       .gait-assessment-grid span {
         color: #8793a5;
-        font-size: 8px;
+        font-size: 10px;
       }
       .gait-assessment-grid strong {
         overflow-wrap: anywhere;
         color: #46556d;
-        font-size: 10px;
+        font-size: 12px;
         font-weight: 700;
       }
       .gait-assessment-note {
         margin: 9px 0 0;
         color: #99a4b3;
-        font-size: 8px;
-        line-height: 1.5;
+        font-size: 9px;
+        line-height: 1.6;
       }
       .map-panel { padding-bottom: 13px; }
       .map-heading { align-items: center; margin-bottom: 14px; }
@@ -1293,6 +1298,9 @@
         .activity-controls { align-items: flex-start; flex-direction: column; }
         .activity-controls-actions { width: 100%; justify-content: space-between; }
       }
+      @media (max-width: 1050px) {
+        .content-grid { grid-template-columns: 1fr; }
+      }
       @media (max-width: 820px) {
         .sidebar { width: 68px; align-items: center; padding: 19px 9px 13px; }
         .brand { margin: 0 0 37px; }
@@ -1645,6 +1653,9 @@
               <span><i class="legend-dot orange-dot"></i>Khoảng bước</span>
               <span><i class="legend-dot purple-dot"></i>CV%</span>
             </div>
+            <p class="gait-chart-caption" id="gait-chart-caption">
+              Mỗi điểm là trung vị trong một khoảng đo.
+            </p>
             <section
               class="gait-assessment"
               id="gait-assessment"
@@ -1683,10 +1694,12 @@
                 </div>
               </div>
               <p class="gait-assessment-note">
-                So sánh 7 ngày nền với 3 ngày đo hợp lệ gần nhất trong 7 ngày qua.
-                Khoảng bước trên 3 giây được xem là nghỉ và không dùng để tính.
-                Ngưỡng thử nghiệm: cadence giảm ≥20% hoặc CV tăng ≥15 điểm ở ít nhất
-                2/3 ngày; không phải chẩn đoán y khoa.
+                Đánh giá nhịp đi dùng cadence, khoảng bước và CV. Số bước/quãng đường
+                phản ánh lượng vận động; vận tốc và calo hiện là ước tính.
+                <br />
+                So sánh 7 ngày nền với 3 ngày hợp lệ gần nhất trong 7 ngày qua.
+                Khoảng bước trên 3 giây được xem là nghỉ. Ngưỡng thử nghiệm: cadence
+                giảm ≥20% hoặc CV tăng ≥15 điểm ở ít nhất 2/3 ngày; không phải chẩn đoán.
               </p>
             </section>
           </article>
@@ -2608,6 +2621,7 @@
         const GAIT_MIN_DAILY_SAMPLES = 10;
         const GAIT_MIN_INTERVALS_PER_SAMPLE = 5;
         const GAIT_MAX_STEP_INTERVAL_MS = 3000;
+        const GAIT_ASSESSMENT_REFRESH_RECORDS = 30;
         const GAIT_CADENCE_DROP_THRESHOLD_PERCENT = 20;
         const GAIT_CV_INCREASE_THRESHOLD_POINTS = 15;
         const numberFormat = new Intl.NumberFormat("vi-VN");
@@ -2728,9 +2742,22 @@
             const timestamp = Date.parse(record.timestamp_utc);
             const gait = record.gait || {};
             const intervals = gait.step_intervals_ms;
-            const cadence = Number(gait.cadence_steps_per_minute);
-            const meanInterval = Number(gait.mean_step_interval_ms);
-            const cv = Number(gait.variability_cv_percent);
+            const cadenceValue = gait.cadence_steps_per_minute;
+            const intervalValue = gait.mean_step_interval_ms;
+            const cvValue = gait.variability_cv_percent;
+            if (
+              cadenceValue === null ||
+              cadenceValue === undefined ||
+              intervalValue === null ||
+              intervalValue === undefined ||
+              cvValue === null ||
+              cvValue === undefined
+            ) {
+              return;
+            }
+            const cadence = Number(cadenceValue);
+            const meanInterval = Number(intervalValue);
+            const cv = Number(cvValue);
             if (
               !Number.isFinite(timestamp) ||
               timestamp < cutoff ||
@@ -2925,8 +2952,10 @@
         function updateGaitAssessment(records) {
           const latest = records.length ? records[records.length - 1] : null;
           const cacheKey = [
-            records.length,
-            latest ? latest.timestamp_utc : "",
+            Math.floor(records.length / GAIT_ASSESSMENT_REFRESH_RECORDS),
+            latest && latest.timestamp_utc
+              ? latest.timestamp_utc.slice(0, 16)
+              : "",
             new Date().toDateString(),
           ].join(":");
           if (cacheKey !== gaitAssessmentCacheKey) {
@@ -3187,6 +3216,70 @@
             );
           }
           return date.getTime();
+        }
+
+        function summarizeGaitInRange(records, range) {
+          const measured = filterRecordsByRange(records, range).filter(
+            hasGaitData
+          );
+          const bucketSizeMs = getStepBucketSize(measured, range);
+          const buckets = new Map();
+          measured.forEach(function (record) {
+            const timestamp = Date.parse(record.timestamp_utc);
+            if (!Number.isFinite(timestamp)) {
+              return;
+            }
+            const bucketStart = getStepBucketStart(
+              timestamp,
+              range,
+              bucketSizeMs
+            );
+            let bucket = buckets.get(bucketStart);
+            if (!bucket) {
+              bucket = {
+                cadence: [],
+                interval: [],
+                cv: [],
+              };
+              buckets.set(bucketStart, bucket);
+            }
+            const gait = record.gait || {};
+            [
+              ["cadence", gait.cadence_steps_per_minute],
+              ["interval", gait.mean_step_interval_ms],
+              ["cv", gait.variability_cv_percent],
+            ].forEach(function (metric) {
+              if (metric[1] === null || metric[1] === undefined) {
+                return;
+              }
+              const value = Number(metric[1]);
+              if (Number.isFinite(value)) {
+                bucket[metric[0]].push(value);
+              }
+            });
+          });
+
+          const points = Array.from(buckets.entries())
+            .sort(function (left, right) {
+              return left[0] - right[0];
+            })
+            .map(function (entry) {
+              const bucket = entry[1];
+              return {
+                record: {
+                  timestamp_utc: new Date(entry[0]).toISOString(),
+                },
+                cadence: bucket.cadence.length ? median(bucket.cadence) : null,
+                interval: bucket.interval.length
+                  ? median(bucket.interval)
+                  : null,
+                cv: bucket.cv.length ? median(bucket.cv) : null,
+              };
+            });
+          return {
+            points: points,
+            bucketSizeMs: bucketSizeMs,
+          };
         }
 
         function getStepBucketLabel(range, bucketSizeMs) {
@@ -3481,25 +3574,39 @@
             stepsSummary.points.length > 0;
 
           const gaitRange = document.getElementById("gait-range-filter").value;
-          const measured = filterRecordsByRange(
-            ordered,
-            gaitRange
-          ).filter(hasGaitData);
+          const gaitSummary = summarizeGaitInRange(ordered, gaitRange);
           updateGaitAssessment(ordered);
-          gaitChart.data.labels = measured.map(function (record) {
-            return toDateLabel(record, gaitRange);
+          gaitChart.data.labels = gaitSummary.points.map(function (point) {
+            return toDateLabel(
+              point.record,
+              gaitRange,
+              gaitSummary.bucketSizeMs >= 24 * 60 * 60 * 1000
+            );
           });
-          gaitChart.data.datasets[0].data = measured.map(function (record) {
-            return record.gait.cadence_steps_per_minute ?? null;
+          gaitChart.data.datasets[0].data = gaitSummary.points.map(function (
+            point
+          ) {
+            return point.cadence;
           });
-          gaitChart.data.datasets[1].data = measured.map(function (record) {
-            return record.gait.mean_step_interval_ms ?? null;
+          gaitChart.data.datasets[1].data = gaitSummary.points.map(function (
+            point
+          ) {
+            return point.interval;
           });
-          gaitChart.data.datasets[2].data = measured.map(function (record) {
-            return record.gait.variability_cv_percent ?? null;
+          gaitChart.data.datasets[2].data = gaitSummary.points.map(function (
+            point
+          ) {
+            return point.cv;
           });
           gaitChart.update("none");
-          document.getElementById("gait-empty").hidden = measured.length > 0;
+          document.getElementById("gait-empty").hidden =
+            gaitSummary.points.length > 0;
+          document.getElementById("gait-chart-caption").textContent =
+            "Mỗi điểm là trung vị trong mỗi " +
+            getStepBucketLabel(gaitRange, gaitSummary.bucketSizeMs).replace(
+              "Số bước mỗi ",
+              ""
+            );
           window.GaitWatchMap.renderLocations(ordered);
         }
 
