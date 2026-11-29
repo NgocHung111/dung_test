@@ -12,7 +12,8 @@ public:
     bool begin();
     void handleClient();
     void logSample(const IMUData& data, bool stepDetected, uint32_t stepCount,
-                   FallState fallState);
+                   FallState fallState, bool angleValid,
+                   float legGroundAngleDegrees);
     bool takeResetRequest();
     bool isTestActive() const { return testActive; }
     String getTestId() const { return testId; }

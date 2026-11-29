@@ -1,8 +1,10 @@
 #include "config.h"
 #include "step_counter.h"
 
+#include <math.h>
+
 bool StepCounter::processSample(const IMUData& data, unsigned long currentTime) {
-    if (!data.valid) {
+    if (!data.valid || !countingEnabled) {
         return false;
     }
 
@@ -59,6 +61,17 @@ bool StepCounter::processSample(const IMUData& data, unsigned long currentTime) 
     return isStep;
 }
 
+void StepCounter::setCountingEnabled(bool enabled)
+{
+    if (countingEnabled == enabled) {
+        return;
+    }
+
+    const uint32_t currentStepCount = step_count;
+    countingEnabled = enabled;
+    reset();
+    step_count = currentStepCount;
+}
 
 bool StepCounter::isLikelyNoise() const
 {

@@ -473,20 +473,13 @@ void loop() {
 
     IMUData data = imu.readData();
 
-    const String currentTestId = testServer.getTestId();
-    const bool isNonWalkingTest = testServer.isTestActive() &&
-        (currentTestId == "STANDING" ||
-         currentTestId == "STANDING_SHAKE" ||
-         currentTestId == "SITTING_SHAKE" ||
-         currentTestId == "SITTING_STILL" ||
-         currentTestId == "SITTING" ||
-         currentTestId == "LYING" ||
-         currentTestId == "LEG_SWING");
-    const bool stepDetected = isNonWalkingTest
-        ? false
-        : stepCounter.processSample(data, now);
+    const bool stepDetected = stepCounter.processSample(data, now);
     const FallState fallState = fallDetector.update(data, now);
-    testServer.logSample(data, stepDetected, stepCounter.getStepCount(), fallState);
+    float legGroundAngleDegrees = 0.0f;
+    const bool legGroundAngleValid =
+        fallDetector.getLegGroundAngleDegrees(data, legGroundAngleDegrees);
+    testServer.logSample(data, stepDetected, stepCounter.getStepCount(),
+                         fallState, legGroundAngleValid, legGroundAngleDegrees);
 
     if (now - lastSensorLogTime >= 1000) {
         lastSensorLogTime = now;

@@ -29,7 +29,7 @@ private:
 
 public:
     bool processSample(const IMUData& data, unsigned long currentTime);
-    void setCountingEnabled(bool enabled) { countingEnabled = enabled; }
+    void setCountingEnabled(bool enabled);
     bool isCountingEnabled() const { return countingEnabled; }
     uint32_t getStepCount() const { return step_count; }
     uint8_t getRecentStepIntervals(uint32_t* intervals, uint8_t maxIntervals) const;

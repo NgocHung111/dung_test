@@ -147,7 +147,7 @@ bool TestServer::startTest(const String& requestedTestId)
     if (!logFile) {
         return false;
     }
-    logFile.println("test_id,timestamp_ms,ax,ay,az,gx,gy,gz,accel_mag,step_event,step_count,fall_state,ankle_side,speed,starting_foot,expected_steps");
+    logFile.println("test_id,timestamp_ms,ax,ay,az,gx,gy,gz,accel_mag,leg_ground_angle_deg,step_event,step_count,fall_state,ankle_side,speed,starting_foot,expected_steps");
     logFile.flush();
     testId = requestedTestId;
     loggedSamples = 0;
@@ -165,6 +165,7 @@ void TestServer::stopTest()
         logFile.close();
     }
     testActive = false;
+    countingEnabled = true;
 }
 
 void TestServer::handleStart()
@@ -242,12 +243,14 @@ const char* TestServer::fallStateName(FallState state) const
         case IMPACT_DETECTED: return "IMPACT_DETECTED";
         case STILLNESS_CHECK: return "STILLNESS_CHECK";
         case FALL_CONFIRMED: return "FALL_CONFIRMED";
+        case CALIBRATING: return "CALIBRATING";
     }
     return "UNKNOWN";
 }
 
 void TestServer::logSample(const IMUData& data, bool stepDetected,
-                           uint32_t stepCount, FallState fallState)
+                           uint32_t stepCount, FallState fallState,
+                           bool angleValid, float legGroundAngleDegrees)
 {
     if (!testActive || !logFile || !data.valid) {
         return;
@@ -264,9 +267,13 @@ void TestServer::logSample(const IMUData& data, bool stepDetected,
         testId.startsWith("WALK_50") ? 50U : 0U;
     const char* startingFoot =
         testId.indexOf("RIGHT") >= 0 ? "RIGHT" : "N/A";
-    logFile.printf("%s,%lu,%.6f,%.6f,%.6f,%.3f,%.3f,%.3f,%.6f,%u,%lu,%s,RIGHT,NORMAL,%s,%u\n",
+    logFile.printf("%s,%lu,%.6f,%.6f,%.6f,%.3f,%.3f,%.3f,%.6f,",
                    testId.c_str(), millis(), data.ax, data.ay, data.az,
-                   data.gx, data.gy, data.gz, data.accel_mag,
+                   data.gx, data.gy, data.gz, data.accel_mag);
+    if (angleValid) {
+        logFile.printf("%.2f", legGroundAngleDegrees);
+    }
+    logFile.printf(",%u,%lu,%s,RIGHT,NORMAL,%s,%u\n",
                    stepDetected ? 1U : 0U,
                    static_cast<unsigned long>(stepCount),
                    fallStateName(fallState), startingFoot, expectedSteps);
