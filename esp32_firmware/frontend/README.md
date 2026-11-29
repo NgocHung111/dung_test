@@ -24,3 +24,7 @@ automatically when the device is online and stops after 45 seconds without a
 heartbeat. The manual location controls remain available as a fallback.
 The header's battery and Wi-Fi chips show "Chưa có dữ liệu" while the ESP32
 is offline; historical telemetry remains available in the dashboard.
+Choose either date card to open the fall-history calendar. Select a start and
+end date, then press "Truy vấn". If the second date is earlier, the range
+automatically swaps its start and end dates. Quick 7-, 15-, and 30-day presets
+are available, and "Tất cả" restores the full history.

@@ -849,6 +849,222 @@
         font-size: 12px;
       }
       .fall-history-count { color: #98a3b2; font-size: 9px; }
+      .fall-history-query-controls {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+        gap: 8px;
+        margin-bottom: 6px;
+      }
+      .fall-history-date-card {
+        display: flex;
+        min-width: 0;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 10px;
+        border: 1px solid #dfe5ef;
+        border-radius: 8px;
+        color: #23375a;
+        background: white;
+        text-align: left;
+        cursor: pointer;
+      }
+      .fall-history-date-card span { display: block; color: #5278c9; font-size: 9px; }
+      .fall-history-date-card strong { display: block; margin-top: 3px; font-size: 10px; font-weight: 600; }
+      .fall-history-date-card svg { width: 18px; height: 18px; flex: 0 0 auto; color: #5278f4; }
+      .fall-history-query-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 8px 12px;
+        border: 1px solid #2035d4;
+        border-radius: 7px;
+        color: white;
+        background: #2035d4;
+        font: inherit;
+        font-size: 10px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .fall-history-query-button:hover { background: #182cc4; }
+      .fall-history-filter-status {
+        margin: 0;
+        color: #8793a5;
+        font-size: 9px;
+      }
+      #fall-history-dialog {
+        width: min(560px, calc(100vw - 28px));
+        max-height: calc(100vh - 24px);
+        padding: 0;
+        overflow: auto;
+        border: 1px solid #e3e9f2;
+        border-radius: 14px;
+        color: var(--ink);
+        box-shadow: 0 20px 70px #17243b35;
+      }
+      #fall-history-dialog::backdrop {
+        background: #1b263b70;
+        backdrop-filter: blur(3px);
+      }
+      .fall-history-dialog-content { padding: 18px 20px 20px; }
+      .fall-history-range-summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 15px;
+        border-bottom: 1px solid #e7ebf2;
+      }
+      .fall-history-range-value { min-width: 0; }
+      .fall-history-range-value:last-child { text-align: right; }
+      .fall-history-range-value span { display: block; color: #5278c9; font-size: 11px; }
+      .fall-history-range-value strong {
+        display: block;
+        margin-top: 4px;
+        color: #27364e;
+        font-size: clamp(14px, 3.8vw, 19px);
+        font-weight: 650;
+      }
+      .fall-history-dialog-close {
+        display: grid;
+        width: 30px;
+        height: 30px;
+        flex: 0 0 auto;
+        place-items: center;
+        border: 1px solid var(--line);
+        border-radius: 50%;
+        color: #78869c;
+        background: white;
+        font-size: 18px;
+        cursor: pointer;
+      }
+      .fall-history-calendar-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin: 14px 0 16px;
+      }
+      .fall-history-calendar-month {
+        padding: 8px 13px;
+        border: 0;
+        border-radius: 999px;
+        color: white;
+        background: #2035d4;
+        font: inherit;
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .fall-history-calendar-nav { display: flex; gap: 7px; }
+      .fall-history-calendar-nav button {
+        display: grid;
+        width: 32px;
+        height: 32px;
+        place-items: center;
+        border: 1px solid #e4e9f1;
+        border-radius: 50%;
+        color: #5e6b80;
+        background: white;
+        font-size: 19px;
+        cursor: pointer;
+      }
+      .fall-history-weekdays,
+      .fall-history-calendar-grid {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 5px;
+      }
+      .fall-history-weekdays {
+        margin-bottom: 8px;
+        color: #2035d4;
+        font-size: 10px;
+        font-weight: 600;
+        text-align: center;
+      }
+      .fall-history-calendar-grid { row-gap: 5px; }
+      .fall-history-calendar-empty { min-height: 38px; }
+      .fall-history-calendar-day {
+        display: grid;
+        min-width: 0;
+        min-height: 40px;
+        place-items: center;
+        border: 0;
+        border-radius: 8px;
+        color: #35435b;
+        background: #f4f3fa;
+        font: inherit;
+        font-size: 11px;
+        cursor: pointer;
+      }
+      .fall-history-calendar-day:hover:not(:disabled) { background: #e9f2fb; }
+      .fall-history-calendar-day.in-range { background: #eeedf8; }
+      .fall-history-calendar-day.range-start,
+      .fall-history-calendar-day.range-end {
+        width: 36px;
+        min-height: 36px;
+        justify-self: center;
+        border: 3px solid #e8f7fb;
+        border-radius: 50%;
+        color: #173c59;
+        background: #71d5e9;
+        font-weight: 700;
+      }
+      .fall-history-calendar-day.today:not(.range-start):not(.range-end) {
+        border: 1px solid #71d5e9;
+        border-radius: 50%;
+      }
+      .fall-history-calendar-day:disabled { color: #c4c9d1; background: transparent; cursor: default; }
+      .fall-history-presets {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 15px;
+      }
+      .fall-history-presets button {
+        min-height: 36px;
+        padding: 7px 8px;
+        border: 1px solid #2035d4;
+        border-radius: 999px;
+        color: #2035d4;
+        background: white;
+        font: inherit;
+        font-size: 10px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .fall-history-presets button:hover { background: #f1f5ff; }
+      #fall-history-dialog-error {
+        min-height: 14px;
+        margin: 10px 0 0;
+        color: #c25f58;
+        font-size: 10px;
+      }
+      #fall-history-dialog-error[hidden] { display: none; }
+      .fall-history-dialog-actions {
+        display: flex;
+        flex-direction: column-reverse;
+        gap: 8px;
+        margin-top: 7px;
+      }
+      .fall-history-dialog-actions button {
+        min-height: 46px;
+        padding: 10px 12px;
+        border: 1px solid #dfe7ff;
+        border-radius: 10px;
+        color: #4168e6;
+        background: white;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .fall-history-dialog-actions .apply {
+        border-color: #2035d4;
+        color: white;
+        background: #2035d4;
+      }
+      .fall-history-dialog-actions .apply:hover { background: #182cc4; }
       .fall-history-scroll { max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
       .fall-history-table { width: 100%; border-collapse: collapse; font-size: 9px; }
       .fall-history-table th, .fall-history-table td { padding: 9px 10px; border-bottom: 1px solid #eef1f5; text-align: left; vertical-align: middle; }
@@ -1001,6 +1217,17 @@
         .panel { padding: 15px 12px 13px; }
         .panel-heading { gap: 6px; }
         .period-chip { padding: 6px 7px; font-size: 8px; }
+        .fall-history-query-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .fall-history-query-button { grid-column: 1 / -1; min-height: 38px; }
+        #fall-history-dialog { width: calc(100vw - 20px); max-height: calc(100vh - 20px); }
+        .fall-history-dialog-content { padding: 15px 12px 14px; }
+        .fall-history-range-summary { gap: 8px; padding-bottom: 11px; }
+        .fall-history-range-value strong { font-size: 14px; }
+        .fall-history-calendar-toolbar { margin: 11px 0 12px; }
+        .fall-history-weekdays, .fall-history-calendar-grid { gap: 3px; }
+        .fall-history-calendar-day { min-height: 36px; }
+        .fall-history-calendar-day.range-start,
+        .fall-history-calendar-day.range-end { width: 33px; min-height: 33px; }
         .fall-history-scroll { max-height: 220px; }
         .fall-history-table { min-width: 470px; }
         .contacts-table { min-width: 440px; }
@@ -1313,6 +1540,52 @@
               <h3>Lịch sử sự kiện té ngã</h3>
               <span class="fall-history-count" id="fall-history-count">0 sự kiện</span>
             </div>
+            <div class="fall-history-query-controls">
+              <button
+                type="button"
+                class="fall-history-date-card"
+                id="fall-history-from-open"
+                aria-haspopup="dialog"
+                aria-controls="fall-history-dialog"
+              >
+                <span>
+                  <span>Từ ngày</span>
+                  <strong id="fall-history-from-value">Chọn ngày</strong>
+                </span>
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <rect x="3" y="4.5" width="14" height="13" rx="2" stroke="currentColor" stroke-width="1.5"/>
+                  <path d="M6.5 2.5v4M13.5 2.5v4M3 8h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                  <path d="M7 11h2v2H7z" fill="currentColor"/>
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="fall-history-date-card"
+                id="fall-history-to-open"
+                aria-haspopup="dialog"
+                aria-controls="fall-history-dialog"
+              >
+                <span>
+                  <span>Đến ngày</span>
+                  <strong id="fall-history-to-value">Chọn ngày</strong>
+                </span>
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <rect x="3" y="4.5" width="14" height="13" rx="2" stroke="currentColor" stroke-width="1.5"/>
+                  <path d="M6.5 2.5v4M13.5 2.5v4M3 8h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                  <path d="M7 11h2v2H7z" fill="currentColor"/>
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="fall-history-query-button"
+                id="fall-history-query"
+              >
+                Truy vấn
+              </button>
+            </div>
+            <p class="fall-history-filter-status" id="fall-history-filter-status" role="status" aria-live="polite">
+              Đang hiển thị toàn bộ lịch sử.
+            </p>
             <div class="fall-history-scroll">
               <table class="fall-history-table">
                 <thead>
@@ -1424,6 +1697,56 @@
         <div class="reset-dialog-actions">
           <button id="cancel-reset-steps" type="button">Hủy</button>
           <button id="confirm-reset-steps" type="button">Reset phiên mới</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="fall-history-dialog" aria-label="Chọn khoảng ngày">
+      <div class="fall-history-dialog-content">
+        <div class="fall-history-range-summary">
+          <div class="fall-history-range-value">
+            <span>Từ ngày</span>
+            <strong id="fall-history-picker-from">Chọn ngày</strong>
+          </div>
+          <div class="fall-history-range-value">
+            <span>Đến ngày</span>
+            <strong id="fall-history-picker-to">Chọn ngày</strong>
+          </div>
+          <button
+            type="button"
+            class="fall-history-dialog-close"
+            id="fall-history-dialog-close"
+            aria-label="Đóng cửa sổ chọn ngày"
+          >
+            ×
+          </button>
+        </div>
+        <div class="fall-history-calendar-toolbar">
+          <span class="fall-history-calendar-month" id="fall-history-month-label"></span>
+          <div class="fall-history-calendar-nav">
+            <button type="button" id="fall-history-month-previous" aria-label="Tháng trước">‹</button>
+            <button type="button" id="fall-history-month-next" aria-label="Tháng sau">›</button>
+          </div>
+        </div>
+        <div class="fall-history-weekdays" aria-hidden="true">
+          <span>Hai</span><span>Ba</span><span>Tư</span><span>Năm</span>
+          <span>Sáu</span><span>Bảy</span><span>CN</span>
+        </div>
+        <div
+          class="fall-history-calendar-grid"
+          id="fall-history-calendar-grid"
+          role="group"
+          aria-label="Chọn ngày trong lịch"
+        ></div>
+        <div class="fall-history-presets" aria-label="Khoảng thời gian nhanh">
+          <button type="button" data-fall-history-days="7">7 ngày</button>
+          <button type="button" data-fall-history-days="15">15 ngày</button>
+          <button type="button" data-fall-history-days="30">30 ngày</button>
+        </div>
+        <p id="fall-history-dialog-error" role="status" aria-live="polite" hidden></p>
+        <div class="fall-history-dialog-actions">
+          <button type="button" id="fall-history-clear">Tất cả</button>
+          <button type="button" class="apply" id="fall-history-apply">Truy vấn</button>
         </div>
       </div>
     </dialog>
@@ -1780,7 +2103,7 @@
           }
         }
 
-        function renderFallHistory(records) {
+        function renderFallHistory(records, emptyMessage) {
           const body = document.getElementById("fall-history-body");
           const fallRecords = records
             .filter(function (record) {
@@ -1797,7 +2120,7 @@
             const cell = row.insertCell();
             cell.colSpan = 4;
             cell.className = "fall-history-empty";
-            cell.textContent = "Chưa có sự kiện té ngã.";
+            cell.textContent = emptyMessage || "Chưa có sự kiện té ngã.";
             return;
           }
 
@@ -2095,6 +2418,9 @@
         let lastTelemetryRecords = [];
         let historyLoaded = false;
         let resetPendingSince = null;
+        let fallHistoryDateRange = null;
+        let fallHistorySelection = null;
+        let fallHistoryCalendarMonth = new Date();
 
         const VISIBLE_PASSWORD_ICON =
           '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8" /></svg>';
@@ -2330,6 +2656,29 @@
             });
         }
 
+        function renderFilteredFallHistory(records) {
+          const fallRecords = records.filter(function (record) {
+            if (!record || record.event !== "FALL_DETECTED") {
+              return false;
+            }
+            if (!fallHistoryDateRange) {
+              return true;
+            }
+            const timestamp = Date.parse(record.timestamp_utc);
+            return (
+              Number.isFinite(timestamp) &&
+              timestamp >= fallHistoryDateRange.start &&
+              timestamp <= fallHistoryDateRange.end
+            );
+          });
+          window.GaitWatchMap.renderFallHistory(
+            fallRecords,
+            fallHistoryDateRange
+              ? "Không có sự kiện té ngã trong khoảng thời gian đã chọn."
+              : "Chưa có sự kiện té ngã."
+          );
+        }
+
         function renderTelemetry(records) {
           const ordered = records.slice().sort(function (left, right) {
             return (
@@ -2340,7 +2689,7 @@
           lastTelemetryRecords = ordered;
           updateStats(ordered);
           updateHardwareStatus(ordered);
-          window.GaitWatchMap.renderFallHistory(ordered);
+          renderFilteredFallHistory(ordered);
 
           const stepsRecords = filterRecordsByRange(
             ordered,
@@ -2370,6 +2719,296 @@
           gaitChart.update("none");
           document.getElementById("gait-empty").hidden = measured.length > 0;
           window.GaitWatchMap.renderLocations(ordered);
+        }
+
+        function formatDateInputValue(date) {
+          const year = date.getFullYear();
+          const month = String(date.getMonth() + 1).padStart(2, "0");
+          const day = String(date.getDate()).padStart(2, "0");
+          return year + "-" + month + "-" + day;
+        }
+
+        function dateFromInputValue(value) {
+          const parts = value.split("-").map(Number);
+          return new Date(parts[0], parts[1] - 1, parts[2]);
+        }
+
+        function formatFallHistoryDate(value) {
+          return value
+            ? dateFromInputValue(value).toLocaleDateString("vi-VN", {
+                day: "2-digit",
+                month: "2-digit",
+                year: "numeric",
+              })
+            : "Chọn ngày";
+        }
+
+        function updateFallHistoryRangeLabels() {
+          const selection = fallHistorySelection || { start: "", end: "" };
+          document.getElementById("fall-history-from-value").textContent =
+            formatFallHistoryDate(selection.start);
+          document.getElementById("fall-history-to-value").textContent =
+            formatFallHistoryDate(selection.end);
+          document.getElementById("fall-history-picker-from").textContent =
+            formatFallHistoryDate(selection.start);
+          document.getElementById("fall-history-picker-to").textContent =
+            formatFallHistoryDate(selection.end);
+        }
+
+        function renderFallHistoryCalendar() {
+          const monthLabel = document.getElementById("fall-history-month-label");
+          const calendar = document.getElementById("fall-history-calendar-grid");
+          const year = fallHistoryCalendarMonth.getFullYear();
+          const month = fallHistoryCalendarMonth.getMonth();
+          const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7;
+          const daysInMonth = new Date(year, month + 1, 0).getDate();
+          const todayValue = formatDateInputValue(new Date());
+          const selection = fallHistorySelection || { start: "", end: "" };
+
+          monthLabel.textContent =
+            String(month + 1).padStart(2, "0") + "/" + year;
+          calendar.replaceChildren();
+
+          for (let blank = 0; blank < firstWeekday; blank += 1) {
+            const emptyCell = document.createElement("span");
+            emptyCell.className = "fall-history-calendar-empty";
+            emptyCell.setAttribute("aria-hidden", "true");
+            calendar.appendChild(emptyCell);
+          }
+
+          for (let day = 1; day <= daysInMonth; day += 1) {
+            const date = new Date(year, month, day);
+            const dateValue = formatDateInputValue(date);
+            const button = document.createElement("button");
+            const isStart = dateValue === selection.start;
+            const isEnd = dateValue === selection.end;
+            const isInRange =
+              selection.start &&
+              selection.end &&
+              dateValue > selection.start &&
+              dateValue < selection.end;
+
+            button.type = "button";
+            button.className = "fall-history-calendar-day";
+            button.textContent = String(day).padStart(2, "0");
+            button.setAttribute("aria-label", formatFallHistoryDate(dateValue));
+            button.setAttribute("aria-pressed", String(isStart || isEnd));
+            if (isStart) {
+              button.classList.add("range-start");
+            }
+            if (isEnd) {
+              button.classList.add("range-end");
+            }
+            if (isInRange) {
+              button.classList.add("in-range");
+            }
+            if (dateValue === todayValue) {
+              button.classList.add("today");
+              button.setAttribute("aria-current", "date");
+            }
+            button.disabled = dateValue > todayValue;
+            button.addEventListener("click", function () {
+              selectFallHistoryDate(dateValue);
+            });
+            calendar.appendChild(button);
+          }
+        }
+
+        function selectFallHistoryDate(dateValue) {
+          const selection = fallHistorySelection || { start: "", end: "" };
+          if (!selection.start || selection.end) {
+            fallHistorySelection = { start: dateValue, end: "" };
+          } else if (dateValue < selection.start) {
+            fallHistorySelection = {
+              start: dateValue,
+              end: selection.start,
+            };
+          } else {
+            fallHistorySelection = {
+              start: selection.start,
+              end: dateValue,
+            };
+          }
+          document.getElementById("fall-history-dialog-error").hidden = true;
+          updateFallHistoryRangeLabels();
+          renderFallHistoryCalendar();
+        }
+
+        function setFallHistoryPreset(days) {
+          const today = new Date();
+          const end = new Date(
+            today.getFullYear(),
+            today.getMonth(),
+            today.getDate()
+          );
+          const start = new Date(
+            today.getFullYear(),
+            today.getMonth(),
+            today.getDate() - days + 1
+          );
+          fallHistorySelection = {
+            start: formatDateInputValue(start),
+            end: formatDateInputValue(end),
+          };
+          fallHistoryCalendarMonth = new Date(
+            start.getFullYear(),
+            start.getMonth(),
+            1
+          );
+          document.getElementById("fall-history-dialog-error").hidden = true;
+          updateFallHistoryRangeLabels();
+          renderFallHistoryCalendar();
+        }
+
+        function applyFallHistoryDateFilter() {
+          const selection = fallHistorySelection || { start: "", end: "" };
+          const error = document.getElementById("fall-history-dialog-error");
+          error.textContent = "";
+          error.hidden = true;
+
+          if (!selection.start || !selection.end) {
+            error.textContent =
+              "Vui lòng chọn cả ngày bắt đầu và ngày kết thúc.";
+            error.hidden = false;
+            return false;
+          }
+
+          const start = dateFromInputValue(selection.start).getTime();
+          const endDate = dateFromInputValue(selection.end);
+          endDate.setHours(23, 59, 59, 999);
+          const end = endDate.getTime();
+          if (!Number.isFinite(start) || !Number.isFinite(end) || start > end) {
+            error.textContent =
+              "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.";
+            error.hidden = false;
+            return false;
+          }
+
+          fallHistoryDateRange = { start: start, end: end };
+          document.getElementById("fall-history-filter-status").textContent =
+            "Đang xem từ " +
+            formatFallHistoryDate(selection.start) +
+            " đến " +
+            formatFallHistoryDate(selection.end) +
+            ".";
+          renderFilteredFallHistory(lastTelemetryRecords);
+          return true;
+        }
+
+        function initializeFallHistoryControls() {
+          const dialog = document.getElementById("fall-history-dialog");
+          const dialogError = document.getElementById(
+            "fall-history-dialog-error"
+          );
+          const today = new Date();
+          const start = new Date(
+            today.getFullYear(),
+            today.getMonth(),
+            today.getDate() - 6
+          );
+          fallHistorySelection = {
+            start: formatDateInputValue(start),
+            end: formatDateInputValue(today),
+          };
+          fallHistoryCalendarMonth = new Date(
+            start.getFullYear(),
+            start.getMonth(),
+            1
+          );
+          updateFallHistoryRangeLabels();
+          renderFallHistoryCalendar();
+
+          function openDatePicker() {
+            dialogError.textContent = "";
+            dialogError.hidden = true;
+            if (fallHistorySelection && fallHistorySelection.start) {
+              const selectedDate = dateFromInputValue(
+                fallHistorySelection.start
+              );
+              fallHistoryCalendarMonth = new Date(
+                selectedDate.getFullYear(),
+                selectedDate.getMonth(),
+                1
+              );
+            }
+            renderFallHistoryCalendar();
+            dialog.showModal();
+          }
+
+          document
+            .getElementById("fall-history-from-open")
+            .addEventListener("click", openDatePicker);
+          document
+            .getElementById("fall-history-to-open")
+            .addEventListener("click", openDatePicker);
+          document
+            .getElementById("fall-history-query")
+            .addEventListener("click", function () {
+              if (applyFallHistoryDateFilter()) {
+                if (dialog.open) {
+                  dialog.close();
+                }
+              } else if (!dialog.open) {
+                dialog.showModal();
+              }
+            });
+          document
+            .getElementById("fall-history-dialog-close")
+            .addEventListener("click", function () {
+              dialog.close();
+            });
+          document
+            .getElementById("fall-history-apply")
+            .addEventListener("click", function () {
+              if (applyFallHistoryDateFilter()) {
+                dialog.close();
+              }
+            });
+          document
+            .getElementById("fall-history-clear")
+            .addEventListener("click", function () {
+              fallHistoryDateRange = null;
+              setFallHistoryPreset(7);
+              document.getElementById(
+                "fall-history-filter-status"
+              ).textContent = "Đang hiển thị toàn bộ lịch sử.";
+              renderFilteredFallHistory(lastTelemetryRecords);
+              dialog.close();
+            });
+          document
+            .getElementById("fall-history-month-previous")
+            .addEventListener("click", function () {
+              fallHistoryCalendarMonth = new Date(
+                fallHistoryCalendarMonth.getFullYear(),
+                fallHistoryCalendarMonth.getMonth() - 1,
+                1
+              );
+              renderFallHistoryCalendar();
+            });
+          document
+            .getElementById("fall-history-month-next")
+            .addEventListener("click", function () {
+              fallHistoryCalendarMonth = new Date(
+                fallHistoryCalendarMonth.getFullYear(),
+                fallHistoryCalendarMonth.getMonth() + 1,
+                1
+              );
+              renderFallHistoryCalendar();
+            });
+          dialog.addEventListener("click", function (event) {
+            if (event.target === dialog) {
+              dialog.close();
+            }
+          });
+          document
+            .querySelectorAll("[data-fall-history-days]")
+            .forEach(function (button) {
+              button.addEventListener("click", function () {
+                setFallHistoryPreset(
+                  Number(button.dataset.fallHistoryDays)
+                );
+              });
+            });
         }
 
         function initializeActivityControls() {
@@ -2815,6 +3454,7 @@
           }
           window.GaitWatchPhoneLocation.initialize();
           initializeActivityControls();
+          initializeFallHistoryControls();
           initializeAlertContacts();
           if (!createCharts()) {
             return;
