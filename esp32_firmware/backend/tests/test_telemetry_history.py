@@ -17,6 +17,8 @@ from app.main import (
     AlertContactCreate,
     AlertContactStatus,
     AuthenticatedUser,
+    DEVICE_HEARTBEAT_TIMEOUT_SECONDS,
+    DeviceHeartbeat,
     PHONE_LOCATION_MAX_AGE_SECONDS,
     PhoneLocationUpdate,
     RegisterRequest,
@@ -31,10 +33,12 @@ from app.main import (
     _store_phone_location,
     _store_telemetry_record,
     add_alert_contact,
+    get_device_status,
     get_alert_contacts,
     get_telemetry_history,
     login_user,
     receive_telemetry,
+    receive_device_heartbeat,
     register_user,
     reset_device_steps,
     telemetry_history,
@@ -61,6 +65,7 @@ class AuthenticationAndTelemetryTests(unittest.TestCase):
         )
         telemetry_history.clear()
         app.main.latest_phone_location.clear()
+        app.main.last_device_heartbeat.clear()
         app.main.step_reset_revisions.clear()
         app.main.alert_contacts.clear()
         app.main.alert_contacts_by_device.clear()
@@ -70,6 +75,7 @@ class AuthenticationAndTelemetryTests(unittest.TestCase):
         self.addCleanup(self.database_patch.stop)
         self.addCleanup(telemetry_history.clear)
         self.addCleanup(app.main.latest_phone_location.clear)
+        self.addCleanup(app.main.last_device_heartbeat.clear)
         self.addCleanup(app.main.step_reset_revisions.clear)
         self.addCleanup(app.main.alert_contacts_by_device.clear)
 
@@ -77,6 +83,27 @@ class AuthenticationAndTelemetryTests(unittest.TestCase):
         telemetry.device_id = self.device_code
         with patch("app.main._get_device_owner", return_value=self.user):
             return receive_telemetry(telemetry)
+
+    def test_device_heartbeat_marks_only_paired_device_online(self) -> None:
+        with patch("app.main._get_device_owner", return_value=self.user):
+            heartbeat = receive_device_heartbeat(
+                DeviceHeartbeat(device_id=self.device_code)
+            )
+
+        self.assertTrue(heartbeat.online)
+        self.assertTrue(get_device_status(current_user=self.user).online)
+        self.assertFalse(get_device_status(current_user=self.other_user).online)
+        self.assertEqual(get_telemetry_history(current_user=self.user), [])
+
+    def test_device_status_expires_after_heartbeat_timeout(self) -> None:
+        import app.main
+
+        app.main.last_device_heartbeat[self.user.device_id] = (
+            datetime.now(timezone.utc)
+            - timedelta(seconds=DEVICE_HEARTBEAT_TIMEOUT_SECONDS + 1)
+        )
+
+        self.assertFalse(get_device_status(current_user=self.user).online)
 
     def test_records_successful_telemetry_for_dashboard(self) -> None:
         response = self._receive(

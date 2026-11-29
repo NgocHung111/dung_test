@@ -1295,14 +1295,14 @@
           </div>
           <div class="phone-location-panel">
             <div class="phone-location-copy">
-              <strong>Dùng GPS miễn phí trên điện thoại</strong>
-              Đăng nhập trên điện thoại, bật chia sẻ vị trí và giữ trang hoạt động. Điện thoại cần đi cùng người đeo thiết bị.
+              <strong>GPS tự động khi ESP32 kết nối</strong>
+              Mở dashboard trên điện thoại, cho phép truy cập vị trí và giữ trang hoạt động. Điện thoại cần đi cùng người đeo thiết bị.
             </div>
             <div class="phone-location-form">
               <button id="phone-location-start" type="button">Bật vị trí</button>
               <button id="phone-location-stop" class="secondary" type="button" disabled>Tắt</button>
             </div>
-            <p id="phone-location-status" role="status" aria-live="polite">Chưa bật chia sẻ vị trí.</p>
+            <p id="phone-location-status" role="status" aria-live="polite">Đang chờ ESP32 kết nối.</p>
           </div>
           <div class="map-footer">
             <span id="location-caption">Đang chờ dữ liệu vị trí</span>
@@ -1856,9 +1856,18 @@
           "use strict";
 
           const UPDATE_INTERVAL_MS = 15000;
+          const DEVICE_STATUS_POLL_INTERVAL_MS = 5000;
           let updateTimer;
+          let deviceStatusTimer;
           let requestPending = false;
+          let statusRequestPending = false;
           let tracking = false;
+          let deviceOnline = false;
+          let autoStartAttempted = false;
+          let manualStopForSession = false;
+          let permissionBlocked = false;
+          let startButton;
+          let stopButton;
 
           function setStatus(message, isError) {
             const status = document.getElementById("phone-location-status");
@@ -1928,40 +1937,141 @@
                   2: "Điện thoại chưa xác định được vị trí. Hãy bật GPS và thử lại.",
                   3: "Lấy vị trí quá thời gian chờ. Đang thử lại.",
                 };
+                if (error.code === 1) {
+                  permissionBlocked = true;
+                  stopTracking(
+                    false,
+                    messages[1] + " Cấp quyền xong, bấm “Bật vị trí” để thử lại.",
+                    true
+                  );
+                  return;
+                }
                 setStatus(messages[error.code] || "Không lấy được vị trí điện thoại.", true);
               },
               { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 }
             );
           }
 
-          function initialize() {
-            const startButton = document.getElementById("phone-location-start");
-            const stopButton = document.getElementById("phone-location-stop");
+          function stopTracking(manual, message, isError) {
+            if (manual && deviceOnline) {
+              manualStopForSession = true;
+            }
+            tracking = false;
+            window.clearInterval(updateTimer);
+            updateTimer = undefined;
+            requestPending = false;
+            startButton.disabled = false;
+            stopButton.disabled = true;
+            if (message) {
+              setStatus(message, Boolean(isError));
+            }
+          }
 
-            startButton.addEventListener("click", function () {
-              if (!navigator.geolocation) {
-                setStatus("Trình duyệt này không hỗ trợ định vị.", true);
+          function startTracking(manual) {
+            if (!navigator.geolocation) {
+              setStatus("Trình duyệt này không hỗ trợ định vị.", true);
+              return;
+            }
+            if (!deviceOnline) {
+              setStatus("Đang chờ ESP32 kết nối để bật vị trí.", false);
+              return;
+            }
+            if (tracking) {
+              return;
+            }
+            if (manual) {
+              manualStopForSession = false;
+              permissionBlocked = false;
+            } else {
+              if (manualStopForSession || permissionBlocked || autoStartAttempted) {
                 return;
               }
-              tracking = true;
-              startButton.disabled = true;
-              stopButton.disabled = false;
-              setStatus("Đang yêu cầu quyền truy cập vị trí...", false);
-              requestLocation();
-              updateTimer = window.setInterval(function () {
-                requestLocation();
-              }, UPDATE_INTERVAL_MS);
+              autoStartAttempted = true;
+            }
+            tracking = true;
+            startButton.disabled = true;
+            stopButton.disabled = false;
+            setStatus("ESP32 đã kết nối; đang yêu cầu quyền truy cập vị trí...", false);
+            requestLocation();
+            updateTimer = window.setInterval(requestLocation, UPDATE_INTERVAL_MS);
+          }
+
+          async function checkDeviceStatus() {
+            if (statusRequestPending) {
+              return;
+            }
+            statusRequestPending = true;
+            try {
+              const response = await window.GaitWatchAuth.fetch(
+                "/api/device/status",
+                { cache: "no-store" }
+              );
+              if (!response.ok) {
+                throw new Error("Backend trả về HTTP " + response.status);
+              }
+              const status = await response.json();
+              const wasOnline = deviceOnline;
+              deviceOnline = status.online === true;
+
+              if (deviceOnline) {
+                if (!wasOnline) {
+                  autoStartAttempted = false;
+                  manualStopForSession = false;
+                  permissionBlocked = false;
+                }
+                if (!tracking && !manualStopForSession && !permissionBlocked) {
+                  startTracking(false);
+                }
+                return;
+              }
+
+              if (wasOnline) {
+                autoStartAttempted = false;
+                manualStopForSession = false;
+                permissionBlocked = false;
+                if (tracking) {
+                  stopTracking(
+                    false,
+                    "ESP32 mất kết nối; đã tự dừng chia sẻ vị trí."
+                  );
+                } else {
+                  setStatus("ESP32 đã ngắt kết nối; đang chờ thiết bị.", false);
+                }
+              } else if (!tracking && !permissionBlocked) {
+                setStatus("Đang chờ ESP32 kết nối.", false);
+              }
+            } catch (error) {
+              if (!tracking) {
+                setStatus(
+                  error.message || "Không kiểm tra được trạng thái ESP32.",
+                  true
+                );
+              }
+            } finally {
+              statusRequestPending = false;
+            }
+          }
+
+          function initialize() {
+            startButton = document.getElementById("phone-location-start");
+            stopButton = document.getElementById("phone-location-stop");
+
+            startButton.addEventListener("click", function () {
+              startTracking(true);
             });
 
             stopButton.addEventListener("click", function () {
-              tracking = false;
-              window.clearInterval(updateTimer);
-              updateTimer = undefined;
-              requestPending = false;
-              startButton.disabled = false;
-              stopButton.disabled = true;
-              setStatus("Đã tắt chia sẻ. Vị trí cũ sẽ không được dùng cho té ngã sau 2 phút.", false);
+              stopTracking(
+                true,
+                "Đã tắt chia sẻ vị trí cho phiên ESP32 hiện tại."
+              );
             });
+
+            checkDeviceStatus();
+            deviceStatusTimer = window.setInterval(
+              checkDeviceStatus,
+              DEVICE_STATUS_POLL_INTERVAL_MS
+            );
           }
 
           window.GaitWatchPhoneLocation = { initialize: initialize };

@@ -17,3 +17,8 @@ It does not upload continuous IMU samples. Step updates include recent step
 intervals (up to the latest 10), which the backend uses for cadence and gait
 variability. Leaflet, OpenStreetMap tiles, Chart.js, and web fonts are loaded
 from external CDNs and require an internet connection.
+
+While connected to Wi-Fi, the ESP32 sends a device heartbeat every 15 seconds.
+With the dashboard open and phone location permission granted, phone GPS starts
+automatically when the device is online and stops after 45 seconds without a
+heartbeat. The manual location controls remain available as a fallback.

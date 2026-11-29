@@ -32,6 +32,7 @@ constexpr float BATTERY_EMPTY_VOLTAGE = 3.2f;
 constexpr float BATTERY_FULL_VOLTAGE = 4.2f;
 constexpr uint8_t BATTERY_ADC_SAMPLE_COUNT = 8;
 constexpr unsigned long STEP_TELEMETRY_INTERVAL_MS = 1000UL;
+constexpr unsigned long DEVICE_HEARTBEAT_INTERVAL_MS = 15000UL;
 
 struct StepTelemetrySnapshot {
     uint32_t steps;
@@ -153,7 +154,8 @@ bool buttonPressed(unsigned long now)
     return false;
 }
 
-bool postTelemetry(JsonDocument& doc, const char* description,
+bool postTelemetry(JsonDocument& doc, const char* endpointPath,
+                   const char* description,
                    unsigned long timeoutMs, String& responseBody)
 {
     if (WiFi.status() != WL_CONNECTED) {
@@ -165,7 +167,7 @@ bool postTelemetry(JsonDocument& doc, const char* description,
     serializeJson(doc, payload);
     Serial.printf("[HTTP] Sending %s telemetry.\n", description);
 
-    const String endpoint = String(SERVER_URL) + "/api/telemetry";
+    const String endpoint = String(SERVER_URL) + endpointPath;
     Serial.printf("[HTTP] POST %s\n", endpoint.c_str());
 
     if (telemetryHttpMutex == nullptr ||
@@ -228,7 +230,7 @@ bool sendAlertToBackend()
     }
 
     String responseBody;
-    if (!postTelemetry(doc, "fall alert", 65000, responseBody)) {
+    if (!postTelemetry(doc, "/api/telemetry", "fall alert", 65000, responseBody)) {
         return false;
     }
 
@@ -270,13 +272,22 @@ bool sendStepUpdateToBackend(const StepTelemetrySnapshot& snapshot)
     }
 
     String responseBody;
-    if (!postTelemetry(doc, "step update", 20000, responseBody)) {
+    if (!postTelemetry(doc, "/api/telemetry", "step update", 20000, responseBody)) {
         return false;
     }
 
     Serial.printf("[TELEMETRY] Step update accepted by backend: %lu steps.\n",
                   static_cast<unsigned long>(snapshot.steps));
     return true;
+}
+
+bool sendDeviceHeartbeatToBackend()
+{
+    JsonDocument doc;
+    doc["device_id"] = DEVICE_PAIRING_CODE;
+    String responseBody;
+    return postTelemetry(
+        doc, "/api/device/heartbeat", "device heartbeat", 5000, responseBody);
 }
 
 bool readStepResetRevision(uint32_t& revision)
@@ -346,12 +357,20 @@ void stepTelemetryTask(void*)
     bool resetRevisionKnown =
         resetPreferencesReady && resetPreferences.isKey("reset_revision");
     unsigned long lastResetPoll = 0;
+    unsigned long lastHeartbeatAttemptAt = 0;
     for (;;) {
         const unsigned long now = millis();
         if (WiFi.status() == WL_CONNECTED &&
             now - lastResetPoll >= 3000UL) {
             lastResetPoll = now;
             pollStepResetCommand(lastResetRevision, resetRevisionKnown);
+        }
+
+        if (WiFi.status() == WL_CONNECTED &&
+            (lastHeartbeatAttemptAt == 0 ||
+             now - lastHeartbeatAttemptAt >= DEVICE_HEARTBEAT_INTERVAL_MS)) {
+            lastHeartbeatAttemptAt = now;
+            sendDeviceHeartbeatToBackend();
         }
 
         if (xQueueReceive(stepTelemetryQueue, &snapshot,

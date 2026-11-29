@@ -4,7 +4,7 @@ import re
 import threading
 from collections import deque
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from pathlib import Path
 from typing import AsyncIterator, Literal
@@ -49,6 +49,15 @@ class Telemetry(BaseModel):
     wifi_data: WifiData | None = None
     step_timestamps_ms: list[int] | None = None
     step_intervals_ms: list[int] | None = None
+
+
+class DeviceHeartbeat(BaseModel):
+    device_id: str = Field(min_length=32, max_length=128)
+
+
+class DeviceStatus(BaseModel):
+    online: bool
+    last_seen_utc: datetime | None = None
 
 
 class PhoneLocationUpdate(BaseModel):
@@ -126,6 +135,7 @@ class AccessTokenResponse(BaseModel):
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "").strip()
 PHONE_LOCATION_MAX_AGE_SECONDS = 120
+DEVICE_HEARTBEAT_TIMEOUT_SECONDS = 45
 LOCAL_HISTORY_LIMIT = 250
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
 logger = logging.getLogger(__name__)
@@ -260,11 +270,13 @@ app.add_middleware(
 )
 telemetry_history: deque[TelemetryHistoryItem] = deque(maxlen=LOCAL_HISTORY_LIMIT)
 latest_phone_location: dict[str, PhoneLocationUpdate] = {}
+last_device_heartbeat: dict[str, datetime] = {}
 step_reset_revisions: dict[str, int] = {}
 alert_contacts: list[AlertContact] = []
 alert_contacts_by_device: dict[str, list[AlertContact]] = {}
 next_alert_contact_id = 1
 alert_contacts_lock = threading.Lock()
+device_heartbeat_lock = threading.Lock()
 
 
 class TelemetryStorageError(RuntimeError):
@@ -949,6 +961,29 @@ def update_phone_location(
             status_code=503, detail="Phone location storage is temporarily unavailable."
         ) from exc
     return location
+
+
+@app.post("/api/device/heartbeat", response_model=DeviceStatus)
+def receive_device_heartbeat(heartbeat: DeviceHeartbeat) -> DeviceStatus:
+    user = _get_device_owner(heartbeat.device_id)
+    last_seen = datetime.now(timezone.utc)
+    with device_heartbeat_lock:
+        last_device_heartbeat[user.device_id] = last_seen
+    return DeviceStatus(online=True, last_seen_utc=last_seen)
+
+
+@app.get("/api/device/status", response_model=DeviceStatus)
+def get_device_status(
+    current_user: AuthenticatedUser = Depends(_get_authenticated_user),
+) -> DeviceStatus:
+    now = datetime.now(timezone.utc)
+    with device_heartbeat_lock:
+        last_seen = last_device_heartbeat.get(current_user.device_id)
+    online = (
+        last_seen is not None
+        and now - last_seen <= timedelta(seconds=DEVICE_HEARTBEAT_TIMEOUT_SECONDS)
+    )
+    return DeviceStatus(online=online, last_seen_utc=last_seen)
 
 
 @app.post("/api/telemetry", response_model=TelemetryResponse)
