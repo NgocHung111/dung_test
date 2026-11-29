@@ -22,3 +22,5 @@ While connected to Wi-Fi, the ESP32 sends a device heartbeat every 15 seconds.
 With the dashboard open and phone location permission granted, phone GPS starts
 automatically when the device is online and stops after 45 seconds without a
 heartbeat. The manual location controls remain available as a fallback.
+The header's battery and Wi-Fi chips show "Chưa có dữ liệu" while the ESP32
+is offline; historical telemetry remains available in the dashboard.

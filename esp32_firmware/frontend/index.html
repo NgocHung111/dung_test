@@ -377,7 +377,7 @@
       .hardware-chip.signal-good strong { color: #258d6d; }
       .hardware-chip.signal-medium strong { color: #bd812a; }
       .hardware-chip.signal-low strong { color: #c25f58; }
-      .battery-icon { width: 14px; height: 13px; flex: 0 0 auto; color: #258d6d; }
+      .battery-icon { width: 14px; height: 13px; flex: 0 0 auto; color: #d6dce5; }
       .battery-icon rect:first-child { fill: none; stroke: currentColor; }
       .battery-icon rect:nth-of-type(2), .battery-icon .battery-level { fill: currentColor; }
       .battery-good strong, .battery-good .battery-icon { color: #258d6d; }
@@ -2074,7 +2074,12 @@
             );
           }
 
-          window.GaitWatchPhoneLocation = { initialize: initialize };
+          window.GaitWatchPhoneLocation = {
+            initialize: initialize,
+            isDeviceOnline: function () {
+              return deviceOnline;
+            },
+          };
         })();
 
         (function () {
@@ -2168,6 +2173,29 @@
           const batteryChip = document.getElementById("battery-status-chip");
           const wifi = document.getElementById("wifi-rssi-status");
           const wifiChip = document.getElementById("wifi-status-chip");
+          batteryChip.classList.remove(
+            "battery-good",
+            "battery-medium",
+            "battery-low"
+          );
+          wifiChip.classList.remove(
+            "signal-good",
+            "signal-medium",
+            "signal-low"
+          );
+
+          if (!window.GaitWatchPhoneLocation.isDeviceOnline()) {
+            battery.textContent = "Chưa có dữ liệu";
+            batteryChip.title =
+              "ESP32 ngoại tuyến; chưa có số đo pin hiện tại.";
+            batteryChip.setAttribute("aria-label", batteryChip.title);
+            wifi.textContent = "Chưa có dữ liệu";
+            wifiChip.title =
+              "ESP32 ngoại tuyến; chưa có thông tin Wi-Fi hiện tại.";
+            wifiChip.setAttribute("aria-label", wifiChip.title);
+            return;
+          }
+
           const latestBatteryRecord = records.slice().reverse().find(function (record) {
             return Number.isFinite(record.battery_percent);
           });
@@ -2175,7 +2203,6 @@
             return Number.isFinite(record.rssi_dbm);
           });
 
-          batteryChip.classList.remove("battery-good", "battery-medium", "battery-low");
           battery.textContent = latestBatteryRecord
             ? Math.round(latestBatteryRecord.battery_percent) + "%"
             : "Chưa có dữ liệu";
@@ -2201,7 +2228,6 @@
             );
           }
 
-          wifiChip.classList.remove("signal-good", "signal-medium", "signal-low");
           if (!latestRssiRecord) {
             wifi.textContent = "Chưa có dữ liệu";
             wifiChip.title = "Chưa nhận được thông tin kết nối Wi-Fi từ ESP32.";
