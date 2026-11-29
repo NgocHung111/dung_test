@@ -1446,7 +1446,7 @@
               <span class="stat-more" aria-hidden="true">···</span>
             </div>
             <div class="stat-value" id="steps-value">—</div>
-            <div class="stat-foot"><span class="stat-hint">Tổng trong khoảng thời gian chọn</span></div>
+            <div class="stat-foot"><span class="stat-hint">Từ lần reset phiên gần nhất</span></div>
             <div class="stat-sparkline sparkline-blue" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
           </article>
           <article class="stat-card">
@@ -1524,15 +1524,15 @@
             </div>
             <div class="period-summary" aria-label="Tổng kết bước chân trong khoảng đã chọn">
               <div class="period-summary-item">
-                <span>Tổng số bước</span>
+                <span>Bước trong khoảng</span>
                 <strong id="period-steps-value">—</strong>
               </div>
               <div class="period-summary-item">
-                <span>Quãng đường</span>
+                <span>Quãng đường trong khoảng</span>
                 <strong><span id="period-distance-value">—</span><small id="period-distance-unit">m</small></strong>
               </div>
               <div class="period-summary-item">
-                <span>Calo tiêu thụ</span>
+                <span>Calo trong khoảng</span>
                 <strong><span id="period-calories-value">—</span><small>kcal</small></strong>
               </div>
             </div>
@@ -2695,6 +2695,42 @@
           });
         }
 
+        function getLatestCounterReset(records) {
+          let previousSteps = null;
+          let sessionStart = null;
+          records.forEach(function (record) {
+            if (record.event !== "STEP_UPDATE") {
+              return;
+            }
+            const timestamp = Date.parse(record.timestamp_utc);
+            const steps = Number(record.steps);
+            if (
+              Number.isFinite(timestamp) &&
+              Number.isFinite(steps) &&
+              steps >= 0
+            ) {
+              if (
+                steps === 0 ||
+                (previousSteps !== null && steps < previousSteps)
+              ) {
+                sessionStart = timestamp;
+              }
+              previousSteps = steps;
+            }
+          });
+          return sessionStart;
+        }
+
+        function getSessionStart(records) {
+          const confirmedStart = getLatestCounterReset(records);
+          if (resetPendingSince === null) {
+            return confirmedStart;
+          }
+          return confirmedStart === null
+            ? resetPendingSince
+            : Math.max(resetPendingSince, confirmedStart);
+        }
+
         function getStepBucketSize(records, range) {
           const minute = 60 * 1000;
           const hour = 60 * minute;
@@ -2855,48 +2891,70 @@
           };
         }
 
-        function updatePeriodSummary(summary, weightKg, stepLengthCm) {
-          const hasData = summary.points.length > 0;
+        function getStepTotalTexts(
+          summary, weightKg, stepLengthCm, hasSession
+        ) {
+          const hasData = summary.points.length > 0 || hasSession;
           const distanceMeters = summary.totalSteps * (stepLengthCm / 100);
           const distanceIsKilometers = distanceMeters >= 1000;
-          const stepsText = hasData
-            ? numberFormat.format(summary.totalSteps)
-            : "—";
-          const distanceText = hasData
-            ? formatMetric(
-                distanceIsKilometers
-                  ? distanceMeters / 1000
-                  : distanceMeters,
-                distanceIsKilometers ? 2 : 0
-              )
-            : "—";
-          const caloriesText = hasData
-            ? formatMetric((distanceMeters / 1000) * weightKg * 0.5, 1)
-            : "—";
-          document.getElementById("steps-value").textContent = stepsText;
-          document.getElementById("distance-value").textContent = distanceText;
-          document.getElementById("distance-unit").textContent =
-            distanceIsKilometers ? " km" : " m";
-          document.getElementById("calories-value").textContent =
-            caloriesText;
+          return {
+            steps: hasData ? numberFormat.format(summary.totalSteps) : "—",
+            distance: hasData
+              ? formatMetric(
+                  distanceIsKilometers
+                    ? distanceMeters / 1000
+                    : distanceMeters,
+                  distanceIsKilometers ? 2 : 0
+                )
+              : "—",
+            distanceUnit: distanceIsKilometers ? "km" : "m",
+            calories: hasData
+              ? formatMetric((distanceMeters / 1000) * weightKg * 0.5, 1)
+              : "—",
+          };
+        }
+
+        function updatePeriodSummary(summary, weightKg, stepLengthCm) {
+          const totals = getStepTotalTexts(
+            summary,
+            weightKg,
+            stepLengthCm,
+            false
+          );
           document.getElementById("period-steps-value").textContent =
-            stepsText;
+            totals.steps;
           document.getElementById("period-distance-value").textContent =
-            distanceText;
+            totals.distance;
           document.getElementById("period-distance-unit").textContent =
-            distanceIsKilometers ? "km" : "m";
+            totals.distanceUnit;
           document.getElementById("period-calories-value").textContent =
-            caloriesText;
+            totals.calories;
+        }
+
+        function updateSessionSummary(
+          summary, weightKg, stepLengthCm, sessionStarted
+        ) {
+          const totals = getStepTotalTexts(
+            summary,
+            weightKg,
+            stepLengthCm,
+            sessionStarted
+          );
+          document.getElementById("steps-value").textContent = totals.steps;
+          document.getElementById("distance-value").textContent =
+            totals.distance;
+          document.getElementById("distance-unit").textContent =
+            " " + totals.distanceUnit;
+          document.getElementById("calories-value").textContent =
+            totals.calories;
         }
 
         function updateStats(records, gaitRecords, estimateSettings) {
-          const latest = records.length ? records[records.length - 1] : null;
+          const confirmedResetStart = getLatestCounterReset(records);
           if (
             resetPendingSince !== null &&
-            latest &&
-            latest.event === "STEP_UPDATE" &&
-            Number(latest.steps) === 0 &&
-            Date.parse(latest.timestamp_utc) >= resetPendingSince - 30000
+            confirmedResetStart !== null &&
+            confirmedResetStart >= resetPendingSince - 30000
           ) {
             resetPendingSince = null;
             document.getElementById("reset-status").textContent =
@@ -2984,12 +3042,24 @@
             estimateSettings.weightKg,
             estimateSettings.stepLengthCm
           );
-          const gaitSummaryRecords = filterRecordsByRange(
+          const sessionStart = getSessionStart(ordered);
+          const sessionSummary = summarizeStepsInRange(
             ordered,
-            stepsRange,
-            stepsRangeStart
+            sessionStart,
+            "all"
+          );
+          updateSessionSummary(
+            sessionSummary,
+            estimateSettings.weightKg,
+            estimateSettings.stepLengthCm,
+            sessionStart !== null
+          );
+          const sessionGaitRecords = filterRecordsByRange(
+            ordered,
+            "all",
+            sessionStart
           ).filter(hasGaitData);
-          updateStats(ordered, gaitSummaryRecords, estimateSettings);
+          updateStats(ordered, sessionGaitRecords, estimateSettings);
           const stepsBucketLabel = getStepBucketLabel(
             stepsRange,
             stepsSummary.bucketSizeMs
