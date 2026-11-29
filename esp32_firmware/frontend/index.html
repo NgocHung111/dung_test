@@ -751,6 +751,41 @@
       }
       .chart-wrap { position: relative; height: 202px; margin-top: 17px; }
       .chart-wrap canvas { width: 100% !important; height: 100% !important; }
+      .period-summary {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 13px;
+      }
+      .period-summary-item {
+        display: grid;
+        min-width: 0;
+        gap: 4px;
+        padding: 9px 10px;
+        border: 1px solid #edf0f5;
+        border-radius: 8px;
+        background: #fafbfd;
+      }
+      .period-summary-item > span {
+        overflow: hidden;
+        color: #8793a5;
+        font-size: 9px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .period-summary-item strong {
+        color: #34425a;
+        font-family: "Manrope", sans-serif;
+        font-size: 14px;
+        font-weight: 700;
+      }
+      .period-summary-item small {
+        margin-left: 4px;
+        color: #9aa5b5;
+        font-family: "DM Sans", sans-serif;
+        font-size: 9px;
+        font-weight: 500;
+      }
       .chart-empty {
         position: absolute;
         inset: 0;
@@ -1211,6 +1246,10 @@
         .stat-more { display: none; }
         .stat-value { margin-top: 15px; font-size: 24px; }
         .stat-foot { font-size: 8px; }
+        .period-summary { gap: 6px; }
+        .period-summary-item { padding: 8px 7px; }
+        .period-summary-item > span { font-size: 8px; }
+        .period-summary-item strong { font-size: 12px; }
         .activity-settings { align-items: flex-start; flex-direction: column; }
         .activity-controls-actions { align-items: flex-start; flex-direction: column; }
         .settings-info-grid { grid-template-columns: 1fr; }
@@ -1479,14 +1518,29 @@
               <select class="time-range-filter" id="steps-range-filter" aria-label="Khoảng thời gian biểu đồ bước chân">
                 <option value="hour">1 Giờ</option>
                 <option value="today">Hôm nay</option>
+                <option value="week">1 Tuần</option>
                 <option value="all" selected>Tất cả</option>
               </select>
             </div>
+            <div class="period-summary" aria-label="Tổng kết bước chân trong khoảng đã chọn">
+              <div class="period-summary-item">
+                <span>Tổng số bước</span>
+                <strong id="period-steps-value">—</strong>
+              </div>
+              <div class="period-summary-item">
+                <span>Quãng đường</span>
+                <strong><span id="period-distance-value">—</span><small id="period-distance-unit">m</small></strong>
+              </div>
+              <div class="period-summary-item">
+                <span>Calo tiêu thụ</span>
+                <strong><span id="period-calories-value">—</span><small>kcal</small></strong>
+              </div>
+            </div>
             <div class="chart-wrap steps-chart-wrap">
-              <canvas id="steps-chart" aria-label="Biểu đồ tổng số bước theo thời gian"></canvas>
+              <canvas id="steps-chart" aria-label="Biểu đồ bước chân tích lũy trong khoảng đã chọn"></canvas>
               <div class="chart-empty" id="steps-empty">Chưa có dữ liệu telemetry.<br><span>Biểu đồ sẽ cập nhật khi backend nhận dữ liệu từ ESP32.</span></div>
             </div>
-            <div class="chart-legend"><span class="legend-dot blue-dot"></span>Tổng số bước</div>
+            <div class="chart-legend"><span class="legend-dot blue-dot"></span>Số bước trong khoảng đã chọn</div>
           </article>
 
           <article class="panel gait-panel">
@@ -1498,6 +1552,7 @@
               <select class="time-range-filter" id="gait-range-filter" aria-label="Khoảng thời gian biểu đồ dáng đi">
                 <option value="hour">1 Giờ</option>
                 <option value="today">Hôm nay</option>
+                <option value="week">1 Tuần</option>
                 <option value="all" selected>Tất cả</option>
               </select>
             </div>
@@ -2469,17 +2524,31 @@
           }).format(Number(value));
         }
 
-        function toDateLabel(record) {
+        function toDateLabel(record, range) {
           if (!record.timestamp_utc) {
             return "Không rõ";
           }
           const date = new Date(record.timestamp_utc);
-          return Number.isNaN(date.getTime())
-            ? "Không rõ"
-            : date.toLocaleTimeString("vi-VN", {
+          if (Number.isNaN(date.getTime())) {
+            return "Không rõ";
+          }
+          if (range === "week") {
+            return (
+              date.toLocaleDateString("vi-VN", {
+                day: "2-digit",
+                month: "2-digit",
+              }) +
+              " " +
+              date.toLocaleTimeString("vi-VN", {
                 hour: "2-digit",
                 minute: "2-digit",
-              });
+              })
+            );
+          }
+          return date.toLocaleTimeString("vi-VN", {
+            hour: "2-digit",
+            minute: "2-digit",
+          });
         }
 
         function hasGaitData(record) {
@@ -2590,19 +2659,109 @@
           wifiChip.setAttribute("aria-label", wifiChip.title);
         }
 
-        function filterRecordsByRange(records, range) {
-          if (range === "all") {
+        function getRangeStart(range) {
+          const now = new Date();
+          if (range === "hour") {
+            return now.getTime() - 60 * 60 * 1000;
+          }
+          if (range === "today") {
+            return new Date(
+              now.getFullYear(),
+              now.getMonth(),
+              now.getDate()
+            ).getTime();
+          }
+          if (range === "week") {
+            return now.getTime() - 7 * 24 * 60 * 60 * 1000;
+          }
+          return null;
+        }
+
+        function filterRecordsByRange(records, range, rangeStart) {
+          const start =
+            rangeStart === undefined ? getRangeStart(range) : rangeStart;
+          if (start === null) {
             return records;
           }
-          const now = new Date();
-          const start =
-            range === "hour"
-              ? new Date(now.getTime() - 60 * 60 * 1000)
-              : new Date(now.getFullYear(), now.getMonth(), now.getDate());
           return records.filter(function (record) {
             const timestamp = Date.parse(record.timestamp_utc);
-            return Number.isFinite(timestamp) && timestamp >= start.getTime();
+            return Number.isFinite(timestamp) && timestamp >= start;
           });
+        }
+
+        function summarizeStepsInRange(records, rangeStart) {
+          let previousSteps = null;
+          let totalSteps = 0;
+          let cumulativeSteps = 0;
+          const points = [];
+
+          records.forEach(function (record) {
+            const timestamp = Date.parse(record.timestamp_utc);
+            const steps = Number(record.steps);
+            if (
+              !Number.isFinite(timestamp) ||
+              !Number.isFinite(steps) ||
+              steps < 0
+            ) {
+              return;
+            }
+
+            const stepDelta =
+              previousSteps === null
+                ? steps
+                : steps >= previousSteps
+                  ? steps - previousSteps
+                  : steps;
+            if (rangeStart === null || timestamp >= rangeStart) {
+              totalSteps += stepDelta;
+              cumulativeSteps += stepDelta;
+              points.push({ record: record, steps: cumulativeSteps });
+            }
+            previousSteps = steps;
+          });
+
+          return { totalSteps: totalSteps, points: points };
+        }
+
+        function getEstimateSettings() {
+          const weightInput = Number(
+            document.getElementById("body-weight").value
+          );
+          const stepLengthInput = Number(
+            document.getElementById("step-length").value
+          );
+          return {
+            weightKg:
+              weightInput >= 20 && weightInput <= 300 ? weightInput : 65,
+            stepLengthCm:
+              stepLengthInput >= 20 && stepLengthInput <= 150
+                ? stepLengthInput
+                : 70,
+          };
+        }
+
+        function updatePeriodSummary(summary, weightKg, stepLengthCm) {
+          const hasData = summary.points.length > 0;
+          const distanceMeters = summary.totalSteps * (stepLengthCm / 100);
+          const distanceIsKilometers = distanceMeters >= 1000;
+          document.getElementById("period-steps-value").textContent = hasData
+            ? numberFormat.format(summary.totalSteps)
+            : "—";
+          document.getElementById("period-distance-value").textContent =
+            hasData
+              ? formatMetric(
+                  distanceIsKilometers
+                    ? distanceMeters / 1000
+                    : distanceMeters,
+                  distanceIsKilometers ? 2 : 0
+                )
+              : "—";
+          document.getElementById("period-distance-unit").textContent =
+            distanceIsKilometers ? "km" : "m";
+          document.getElementById("period-calories-value").textContent =
+            hasData
+              ? formatMetric((distanceMeters / 1000) * weightKg * 0.5, 1)
+              : "—";
         }
 
         function updateStats(records) {
@@ -2635,16 +2794,9 @@
           );
           document.getElementById("variability-value").textContent =
             formatMetric(gait.variability_cv_percent, 1);
-          const weightInput = Number(document.getElementById("body-weight").value);
-          const stepLengthInput = Number(
-            document.getElementById("step-length").value
-          );
-          const weightKg =
-            weightInput >= 20 && weightInput <= 300 ? weightInput : 65;
-          const stepLengthCm =
-            stepLengthInput >= 20 && stepLengthInput <= 150
-              ? stepLengthInput
-              : 70;
+          const estimateSettings = getEstimateSettings();
+          const weightKg = estimateSettings.weightKg;
+          const stepLengthCm = estimateSettings.stepLengthCm;
           const cadenceStepsPerMinute = Number(
             gait.cadence_steps_per_minute
           );
@@ -2712,22 +2864,39 @@
           updateHardwareStatus(ordered);
           renderFilteredFallHistory(ordered);
 
-          const stepsRecords = filterRecordsByRange(
+          const stepsRange =
+            document.getElementById("steps-range-filter").value;
+          const stepsRangeStart = getRangeStart(stepsRange);
+          const stepsSummary = summarizeStepsInRange(
             ordered,
-            document.getElementById("steps-range-filter").value
+            stepsRangeStart
           );
-          stepsChart.data.labels = stepsRecords.map(toDateLabel);
-          stepsChart.data.datasets[0].data = stepsRecords.map(function (record) {
-            return Number(record.steps) || 0;
+          const estimateSettings = getEstimateSettings();
+          updatePeriodSummary(
+            stepsSummary,
+            estimateSettings.weightKg,
+            estimateSettings.stepLengthCm
+          );
+          stepsChart.data.labels = stepsSummary.points.map(function (point) {
+            return toDateLabel(point.record, stepsRange);
           });
+          stepsChart.data.datasets[0].data = stepsSummary.points.map(
+            function (point) {
+              return point.steps;
+            }
+          );
           stepsChart.update("none");
-          document.getElementById("steps-empty").hidden = stepsRecords.length > 0;
+          document.getElementById("steps-empty").hidden =
+            stepsSummary.points.length > 0;
 
+          const gaitRange = document.getElementById("gait-range-filter").value;
           const measured = filterRecordsByRange(
             ordered,
-            document.getElementById("gait-range-filter").value
+            gaitRange
           ).filter(hasGaitData);
-          gaitChart.data.labels = measured.map(toDateLabel);
+          gaitChart.data.labels = measured.map(function (record) {
+            return toDateLabel(record, gaitRange);
+          });
           gaitChart.data.datasets[0].data = measured.map(function (record) {
             return record.gait.cadence_steps_per_minute ?? null;
           });
@@ -3062,7 +3231,7 @@
                 String(stepLengthCm)
               );
             }
-            updateStats(lastTelemetryRecords);
+            renderTelemetry(lastTelemetryRecords);
           }
 
           weightInput.addEventListener("change", saveEstimateSettings);
