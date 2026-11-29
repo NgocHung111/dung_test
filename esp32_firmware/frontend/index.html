@@ -1446,7 +1446,7 @@
               <span class="stat-more" aria-hidden="true">···</span>
             </div>
             <div class="stat-value" id="steps-value">—</div>
-            <div class="stat-foot"><span class="stat-hint">Bản ghi mới nhất từ thiết bị</span></div>
+            <div class="stat-foot"><span class="stat-hint">Tổng trong khoảng thời gian chọn</span></div>
             <div class="stat-sparkline sparkline-blue" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
           </article>
           <article class="stat-card">
@@ -1540,7 +1540,7 @@
               <canvas id="steps-chart" aria-label="Biểu đồ bước chân tích lũy trong khoảng đã chọn"></canvas>
               <div class="chart-empty" id="steps-empty">Chưa có dữ liệu telemetry.<br><span>Biểu đồ sẽ cập nhật khi backend nhận dữ liệu từ ESP32.</span></div>
             </div>
-            <div class="chart-legend"><span class="legend-dot blue-dot"></span>Số bước trong khoảng đã chọn</div>
+            <div class="chart-legend"><span class="legend-dot blue-dot"></span><span id="steps-chart-legend-label">Số bước mỗi 5 phút</span></div>
           </article>
 
           <article class="panel gait-panel">
@@ -2524,7 +2524,7 @@
           }).format(Number(value));
         }
 
-        function toDateLabel(record, range) {
+        function toDateLabel(record, range, includeDate) {
           if (!record.timestamp_utc) {
             return "Không rõ";
           }
@@ -2533,6 +2533,12 @@
             return "Không rõ";
           }
           if (range === "week") {
+            return date.toLocaleDateString("vi-VN", {
+              day: "2-digit",
+              month: "2-digit",
+            });
+          }
+          if (includeDate) {
             return (
               date.toLocaleDateString("vi-VN", {
                 day: "2-digit",
@@ -2689,11 +2695,97 @@
           });
         }
 
-        function summarizeStepsInRange(records, rangeStart) {
+        function getStepBucketSize(records, range) {
+          const minute = 60 * 1000;
+          const hour = 60 * minute;
+          const day = 24 * hour;
+          if (range === "hour") {
+            return 5 * minute;
+          }
+          if (range === "today") {
+            return hour;
+          }
+          if (range === "week") {
+            return day;
+          }
+
+          const timestamps = records
+            .map(function (record) {
+              return Date.parse(record.timestamp_utc);
+            })
+            .filter(Number.isFinite);
+          if (timestamps.length < 2) {
+            return hour;
+          }
+          const span = timestamps[timestamps.length - 1] - timestamps[0];
+          if (span <= day) {
+            return hour;
+          }
+          if (span <= 7 * day) {
+            return 6 * hour;
+          }
+          if (span <= 31 * day) {
+            return day;
+          }
+          return 7 * day;
+        }
+
+        function getStepBucketStart(timestamp, range, bucketSizeMs) {
+          const date = new Date(timestamp);
+          if (range === "hour") {
+            date.setMinutes(Math.floor(date.getMinutes() / 5) * 5, 0, 0);
+          } else if (range === "today") {
+            date.setMinutes(0, 0, 0);
+          } else if (range === "week" || bucketSizeMs >= 24 * 60 * 60 * 1000) {
+            date.setHours(0, 0, 0, 0);
+            if (range === "all" && bucketSizeMs >= 7 * 24 * 60 * 60 * 1000) {
+              date.setDate(date.getDate() - date.getDay());
+            }
+          } else {
+            const bucketHours = Math.max(
+              1,
+              Math.round(bucketSizeMs / (60 * 60 * 1000))
+            );
+            date.setHours(
+              Math.floor(date.getHours() / bucketHours) * bucketHours,
+              0,
+              0,
+              0
+            );
+          }
+          return date.getTime();
+        }
+
+        function getStepBucketLabel(range, bucketSizeMs) {
+          if (range === "hour") {
+            return "Số bước mỗi 5 phút";
+          }
+          if (range === "today") {
+            return "Số bước mỗi giờ";
+          }
+          if (range === "week") {
+            return "Số bước mỗi ngày";
+          }
+          if (bucketSizeMs >= 7 * 24 * 60 * 60 * 1000) {
+            return "Số bước mỗi tuần";
+          }
+          if (bucketSizeMs >= 24 * 60 * 60 * 1000) {
+            return "Số bước mỗi ngày";
+          }
+          const bucketHours = bucketSizeMs / (60 * 60 * 1000);
+          if (bucketHours === 1) {
+            return "Số bước mỗi giờ";
+          }
+          return bucketHours >= 1
+            ? "Số bước mỗi " + bucketHours + " giờ"
+            : "Số bước mỗi " + bucketSizeMs / (60 * 1000) + " phút";
+        }
+
+        function summarizeStepsInRange(records, rangeStart, range) {
           let previousSteps = null;
           let totalSteps = 0;
-          let cumulativeSteps = 0;
-          const points = [];
+          const bucketSizeMs = getStepBucketSize(records, range);
+          const buckets = new Map();
 
           records.forEach(function (record) {
             const timestamp = Date.parse(record.timestamp_utc);
@@ -2714,13 +2806,36 @@
                   : steps;
             if (rangeStart === null || timestamp >= rangeStart) {
               totalSteps += stepDelta;
-              cumulativeSteps += stepDelta;
-              points.push({ record: record, steps: cumulativeSteps });
+              const bucketStart = getStepBucketStart(
+                timestamp,
+                range,
+                bucketSizeMs
+              );
+              buckets.set(
+                bucketStart,
+                (buckets.get(bucketStart) || 0) + stepDelta
+              );
             }
             previousSteps = steps;
           });
 
-          return { totalSteps: totalSteps, points: points };
+          const points = Array.from(buckets.entries())
+            .sort(function (left, right) {
+              return left[0] - right[0];
+            })
+            .map(function (bucket) {
+              return {
+                record: {
+                  timestamp_utc: new Date(bucket[0]).toISOString(),
+                },
+                steps: bucket[1],
+              };
+            });
+          return {
+            totalSteps: totalSteps,
+            points: points,
+            bucketSizeMs: bucketSizeMs,
+          };
         }
 
         function getEstimateSettings() {
@@ -2744,27 +2859,37 @@
           const hasData = summary.points.length > 0;
           const distanceMeters = summary.totalSteps * (stepLengthCm / 100);
           const distanceIsKilometers = distanceMeters >= 1000;
-          document.getElementById("period-steps-value").textContent = hasData
+          const stepsText = hasData
             ? numberFormat.format(summary.totalSteps)
             : "—";
+          const distanceText = hasData
+            ? formatMetric(
+                distanceIsKilometers
+                  ? distanceMeters / 1000
+                  : distanceMeters,
+                distanceIsKilometers ? 2 : 0
+              )
+            : "—";
+          const caloriesText = hasData
+            ? formatMetric((distanceMeters / 1000) * weightKg * 0.5, 1)
+            : "—";
+          document.getElementById("steps-value").textContent = stepsText;
+          document.getElementById("distance-value").textContent = distanceText;
+          document.getElementById("distance-unit").textContent =
+            distanceIsKilometers ? " km" : " m";
+          document.getElementById("calories-value").textContent =
+            caloriesText;
+          document.getElementById("period-steps-value").textContent =
+            stepsText;
           document.getElementById("period-distance-value").textContent =
-            hasData
-              ? formatMetric(
-                  distanceIsKilometers
-                    ? distanceMeters / 1000
-                    : distanceMeters,
-                  distanceIsKilometers ? 2 : 0
-                )
-              : "—";
+            distanceText;
           document.getElementById("period-distance-unit").textContent =
             distanceIsKilometers ? "km" : "m";
           document.getElementById("period-calories-value").textContent =
-            hasData
-              ? formatMetric((distanceMeters / 1000) * weightKg * 0.5, 1)
-              : "—";
+            caloriesText;
         }
 
-        function updateStats(records) {
+        function updateStats(records, gaitRecords, estimateSettings) {
           const latest = records.length ? records[records.length - 1] : null;
           if (
             resetPendingSince !== null &&
@@ -2777,13 +2902,10 @@
             document.getElementById("reset-status").textContent =
               "ESP32 đã bắt đầu phiên đếm mới; lịch sử cũ vẫn được giữ.";
           }
-          const resetPending = resetPendingSince !== null;
-          const gait = latest && !resetPending ? latest.gait || {} : {};
-          const currentSteps =
-            resetPending ? 0 : Number(latest && latest.steps) || 0;
-          document.getElementById("steps-value").textContent = latest || resetPending
-            ? numberFormat.format(currentSteps)
-            : "—";
+          const latestGaitRecord = gaitRecords.length
+            ? gaitRecords[gaitRecords.length - 1]
+            : null;
+          const gait = latestGaitRecord ? latestGaitRecord.gait || {} : {};
           document.getElementById("cadence-value").textContent = formatMetric(
             gait.cadence_steps_per_minute,
             1
@@ -2794,8 +2916,6 @@
           );
           document.getElementById("variability-value").textContent =
             formatMetric(gait.variability_cv_percent, 1);
-          const estimateSettings = getEstimateSettings();
-          const weightKg = estimateSettings.weightKg;
           const stepLengthCm = estimateSettings.stepLengthCm;
           const cadenceStepsPerMinute = Number(
             gait.cadence_steps_per_minute
@@ -2806,19 +2926,6 @@
               : null;
           document.getElementById("speed-value").textContent = formatMetric(
             speedKmh,
-            1
-          );
-          const distanceMeters = currentSteps * (stepLengthCm / 100);
-          const distanceValue =
-            distanceMeters >= 1000
-              ? distanceMeters / 1000
-              : distanceMeters;
-          document.getElementById("distance-value").textContent =
-            formatMetric(distanceValue, distanceMeters >= 1000 ? 2 : 0);
-          document.getElementById("distance-unit").textContent =
-            distanceMeters >= 1000 ? " km" : " m";
-          document.getElementById("calories-value").textContent = formatMetric(
-            (distanceMeters / 1000) * weightKg * 0.5,
             1
           );
           document.getElementById("current-date").textContent =
@@ -2860,7 +2967,6 @@
             );
           });
           lastTelemetryRecords = ordered;
-          updateStats(ordered);
           updateHardwareStatus(ordered);
           renderFilteredFallHistory(ordered);
 
@@ -2869,7 +2975,8 @@
           const stepsRangeStart = getRangeStart(stepsRange);
           const stepsSummary = summarizeStepsInRange(
             ordered,
-            stepsRangeStart
+            stepsRangeStart,
+            stepsRange
           );
           const estimateSettings = getEstimateSettings();
           updatePeriodSummary(
@@ -2877,8 +2984,25 @@
             estimateSettings.weightKg,
             estimateSettings.stepLengthCm
           );
+          const gaitSummaryRecords = filterRecordsByRange(
+            ordered,
+            stepsRange,
+            stepsRangeStart
+          ).filter(hasGaitData);
+          updateStats(ordered, gaitSummaryRecords, estimateSettings);
+          const stepsBucketLabel = getStepBucketLabel(
+            stepsRange,
+            stepsSummary.bucketSizeMs
+          );
+          document.getElementById("steps-chart-legend-label").textContent =
+            stepsBucketLabel;
+          stepsChart.data.datasets[0].label = stepsBucketLabel;
           stepsChart.data.labels = stepsSummary.points.map(function (point) {
-            return toDateLabel(point.record, stepsRange);
+            return toDateLabel(
+              point.record,
+              stepsRange,
+              stepsSummary.bucketSizeMs >= 24 * 60 * 60 * 1000
+            );
           });
           stepsChart.data.datasets[0].data = stepsSummary.points.map(
             function (point) {
@@ -3257,7 +3381,7 @@
               resetPendingSince = Date.now();
               resetStatus.textContent =
                 "Đã gửi lệnh. ESP32 sẽ reset khi kết nối mạng; chờ số bước về 0.";
-              updateStats(lastTelemetryRecords);
+              renderTelemetry(lastTelemetryRecords);
               loadTelemetry();
             } catch (error) {
               resetStatus.textContent =
