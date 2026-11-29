@@ -513,6 +513,7 @@
       }
       .steps-icon { color: #5278f4; background: #eff3ff; }
       .cadence-icon { color: #2da987; background: #eaf8f3; }
+      .speed-icon { color: #278da0; background: #e9f8fa; }
       .interval-icon { color: #db9738; background: #fff6e8; }
       .variability-icon { color: #9470df; background: #f4efff; }
       .distance-icon { color: #278da0; background: #e9f8fa; }
@@ -1411,6 +1412,33 @@
           </article>
           <article class="stat-card">
             <div class="stat-card-top">
+              <span class="stat-icon distance-icon" aria-hidden="true">↔</span>
+              <span class="stat-label">Quãng đường ước tính</span>
+            </div>
+            <div class="stat-value"><span id="distance-value">0</span><small id="distance-unit"> m</small></div>
+            <div class="stat-foot"><span class="stat-hint">Dựa trên số bước và độ dài bước</span></div>
+            <div class="stat-sparkline sparkline-green" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-card-top">
+              <span class="stat-icon speed-icon" aria-hidden="true">➜</span>
+              <span class="stat-label">Vận tốc ước tính</span>
+            </div>
+            <div class="stat-value"><span id="speed-value">—</span><small> km/h</small></div>
+            <div class="stat-foot"><span class="stat-hint">Ước tính từ cadence và độ dài bước</span></div>
+            <div class="stat-sparkline sparkline-blue" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-card-top">
+              <span class="stat-icon calories-icon" aria-hidden="true">♨</span>
+              <span class="stat-label">Calo tiêu thụ ước tính</span>
+            </div>
+            <div class="stat-value"><span id="calories-value">0,0</span><small> kcal</small></div>
+            <div class="stat-foot"><span class="stat-hint">Ước tính từ cân nặng và quãng đường</span></div>
+            <div class="stat-sparkline sparkline-orange" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-card-top">
               <span class="stat-icon cadence-icon" aria-hidden="true">⌁</span>
               <span class="stat-label">Cadence</span>
               <span class="stat-more" aria-hidden="true">···</span>
@@ -1418,16 +1446,6 @@
             <div class="stat-value"><span id="cadence-value">—</span><small> bước/phút</small></div>
             <div class="stat-foot"><span class="stat-hint">Nhịp bước trung bình</span></div>
             <div class="stat-sparkline sparkline-green" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          </article>
-          <article class="stat-card">
-            <div class="stat-card-top">
-              <span class="stat-icon interval-icon" aria-hidden="true">◷</span>
-              <span class="stat-label">Khoảng bước</span>
-              <span class="stat-more" aria-hidden="true">···</span>
-            </div>
-            <div class="stat-value"><span id="interval-value">—</span><small> ms</small></div>
-            <div class="stat-foot"><span class="stat-hint">Thời gian trung bình mỗi bước</span></div>
-            <div class="stat-sparkline sparkline-orange" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
           </article>
           <article class="stat-card">
             <div class="stat-card-top">
@@ -1441,20 +1459,12 @@
           </article>
           <article class="stat-card">
             <div class="stat-card-top">
-              <span class="stat-icon distance-icon" aria-hidden="true">↔</span>
-              <span class="stat-label">Quãng đường ước tính</span>
+              <span class="stat-icon interval-icon" aria-hidden="true">◷</span>
+              <span class="stat-label">Khoảng bước</span>
+              <span class="stat-more" aria-hidden="true">···</span>
             </div>
-            <div class="stat-value"><span id="distance-value">0</span><small id="distance-unit"> m</small></div>
-            <div class="stat-foot"><span class="stat-hint">Dựa trên số bước và độ dài bước</span></div>
-            <div class="stat-sparkline sparkline-green" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          </article>
-          <article class="stat-card">
-            <div class="stat-card-top">
-              <span class="stat-icon calories-icon" aria-hidden="true">♨</span>
-              <span class="stat-label">Calo tiêu thụ ước tính</span>
-            </div>
-            <div class="stat-value"><span id="calories-value">0,0</span><small> kcal</small></div>
-            <div class="stat-foot"><span class="stat-hint">Ước tính từ cân nặng và quãng đường</span></div>
+            <div class="stat-value"><span id="interval-value">—</span><small> ms</small></div>
+            <div class="stat-foot"><span class="stat-hint">Thời gian trung bình mỗi bước</span></div>
             <div class="stat-sparkline sparkline-orange" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
           </article>
         </section>
@@ -2635,6 +2645,17 @@
             stepLengthInput >= 20 && stepLengthInput <= 150
               ? stepLengthInput
               : 70;
+          const cadenceStepsPerMinute = Number(
+            gait.cadence_steps_per_minute
+          );
+          const speedKmh =
+            Number.isFinite(cadenceStepsPerMinute) && cadenceStepsPerMinute > 0
+              ? (cadenceStepsPerMinute * (stepLengthCm / 100) * 60) / 1000
+              : null;
+          document.getElementById("speed-value").textContent = formatMetric(
+            speedKmh,
+            1
+          );
           const distanceMeters = currentSteps * (stepLengthCm / 100);
           const distanceValue =
             distanceMeters >= 1000
