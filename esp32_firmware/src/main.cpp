@@ -32,6 +32,8 @@ constexpr float BATTERY_EMPTY_VOLTAGE = 3.2f;
 constexpr float BATTERY_FULL_VOLTAGE = 4.2f;
 constexpr uint8_t BATTERY_ADC_SAMPLE_COUNT = 8;
 constexpr unsigned long STEP_TELEMETRY_INTERVAL_MS = 1000UL;
+constexpr unsigned long DEVICE_HEARTBEAT_INTERVAL_MS = 15000UL;
+constexpr unsigned long WIFI_CLEAR_HOLD_MS = 5000UL;
 
 struct StepTelemetrySnapshot {
     uint32_t steps;
@@ -87,19 +89,41 @@ void onWiFiEvent(WiFiEvent_t event, WiFiEventInfo_t info)
     }
 }
 
+bool shouldClearSavedWiFi()
+{
+    if (digitalRead(BUTTON_PIN) != LOW) {
+        return false;
+    }
+
+    const unsigned long pressedAt = millis();
+    while (digitalRead(BUTTON_PIN) == LOW) {
+        if (millis() - pressedAt >= WIFI_CLEAR_HOLD_MS) {
+            return true;
+        }
+        delay(10);
+    }
+
+    return false;
+}
+
 void setup() {
     Serial.begin(115200);
+    pinMode(BUTTON_PIN, INPUT_PULLUP);
+    const bool clearSavedWifi = shouldClearSavedWiFi();
+
     // Thêm 2 dòng này để chờ cổng Serial trên máy tính nhận diện chip
     unsigned long startMs = millis();
     while (!Serial && (millis() - startMs < 3000)) { delay(10); }
 
     Serial.println("\n=== HE THONG KHOI DONG ===");
+    if (clearSavedWifi) {
+        Serial.println("[Wi-Fi] Button held for 5 seconds; clearing saved Wi-Fi.");
+    }
     pinMode(BATTERY_ADC_PIN, INPUT);
     analogReadResolution(12);
     analogSetPinAttenuation(BATTERY_ADC_PIN, ADC_11db);
     pinMode(BUZZER_PIN, OUTPUT);
     digitalWrite(BUZZER_PIN, LOW);
-    pinMode(BUTTON_PIN, INPUT_PULLUP);
     resetPreferencesReady = resetPreferences.begin("gaitwatch", false);
     if (!resetPreferencesReady) {
         Serial.println("[RESET] Could not open persistent reset state.");
@@ -112,12 +136,16 @@ void setup() {
 
     WiFi.setAutoReconnect(false);
     WiFi.onEvent(onWiFiEvent);
-    if (wifiSetupPortal.begin(WIFI_SSID, WIFI_PASS)) {
+    if (wifiSetupPortal.begin(WIFI_SSID, WIFI_PASS, clearSavedWifi)) {
         Serial.println("Connecting to Wi-Fi. ESP32-C3 requires a 2.4 GHz network.");
         lastWiFiAttempt = millis();
         wifiConnectionStartedAt = lastWiFiAttempt;
     } else {
-        Serial.println("No saved Wi-Fi network; starting the setup page.");
+        if (clearSavedWifi) {
+            Serial.println("Saved Wi-Fi cleared; starting the setup page.");
+        } else {
+            Serial.println("No saved Wi-Fi network; starting the setup page.");
+        }
         wifiSetupPortal.startPortal();
     }
     stepTelemetryQueue = xQueueCreate(1, sizeof(StepTelemetrySnapshot));
@@ -279,6 +307,41 @@ bool sendStepUpdateToBackend(const StepTelemetrySnapshot& snapshot)
     return true;
 }
 
+bool sendDeviceHeartbeat()
+{
+    JsonDocument doc;
+    doc["device_id"] = DEVICE_PAIRING_CODE;
+
+    String payload;
+    serializeJson(doc, payload);
+
+    HTTPClient http;
+    http.setTimeout(5000);
+    http.setConnectTimeout(5000);
+    const String endpoint = String(SERVER_URL) + "/api/device/heartbeat";
+    if (!http.begin(endpoint)) {
+        Serial.println("[HEARTBEAT] Could not initialize HTTP connection.");
+        return false;
+    }
+
+    http.addHeader("Content-Type", "application/json");
+    const int statusCode = http.POST(payload);
+    if (statusCode != HTTP_CODE_OK) {
+        if (statusCode > 0) {
+            Serial.printf("[HEARTBEAT] Backend returned HTTP %d.\n", statusCode);
+        } else {
+            Serial.printf("[HEARTBEAT] Request failed: %s\n",
+                          http.errorToString(statusCode).c_str());
+        }
+        http.end();
+        return false;
+    }
+
+    http.end();
+    Serial.println("[HEARTBEAT] Device status updated.");
+    return true;
+}
+
 bool readStepResetRevision(uint32_t& revision)
 {
     if (WiFi.status() != WL_CONNECTED) {
@@ -341,6 +404,8 @@ void pollStepResetCommand(uint32_t& lastResetRevision, bool& resetRevisionKnown)
 void stepTelemetryTask(void*)
 {
     StepTelemetrySnapshot snapshot{};
+    unsigned long lastHeartbeatAt = 0;
+    bool heartbeatAttempted = false;
     uint32_t lastResetRevision =
         resetPreferencesReady ? resetPreferences.getUInt("reset_revision", 0) : 0;
     bool resetRevisionKnown =
@@ -348,6 +413,14 @@ void stepTelemetryTask(void*)
     unsigned long lastResetPoll = 0;
     for (;;) {
         const unsigned long now = millis();
+        if (WiFi.status() == WL_CONNECTED &&
+            (!heartbeatAttempted ||
+             now - lastHeartbeatAt >= DEVICE_HEARTBEAT_INTERVAL_MS)) {
+            lastHeartbeatAt = now;
+            heartbeatAttempted = true;
+            sendDeviceHeartbeat();
+        }
+
         if (WiFi.status() == WL_CONNECTED &&
             now - lastResetPoll >= 3000UL) {
             lastResetPoll = now;
