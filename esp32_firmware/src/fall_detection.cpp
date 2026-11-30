@@ -1,8 +1,6 @@
 #include "config.h"
 #include "fall_detection.h"
 
-#include <math.h>
-
 namespace {
 constexpr float RADIANS_TO_DEGREES = 57.2957795f;
 
@@ -131,8 +129,7 @@ FallState FallDetector::update(const IMUData& data, unsigned long currentTime) {
 
                 Serial.printf(
                     "[FALL] STILLNESS -> FALL_CONFIRMED: leg angle %.1f deg; "
-                    "still for %lu ms; "
-                    "accel_mag=%.2f g, gyroMagnitude=%.2f dps.\n",
+                    "still for %lu ms; accel_mag=%.2f g, gyroMagnitude=%.2f dps.\n",
                     legAngleDegrees,
                     static_cast<unsigned long>(FALL_STILLNESS_DURATION_MS),
                     data.accel_mag, gyroMagnitude(data));
@@ -168,12 +165,8 @@ bool FallDetector::isLegNearGround(
 bool FallDetector::getLegGroundAngleDegrees(
     const IMUData& data, float& angleDegrees) const
 {
-    if (!postureCalibrated || !data.valid || data.accel_mag <= 0.0f) {
-        return false;
-    }
-
-    isLegNearGround(data, angleDegrees);
-    return true;
+    return postureCalibrated && data.valid &&
+           isLegNearGround(data, angleDegrees);
 }
 
 void FallDetector::reset()

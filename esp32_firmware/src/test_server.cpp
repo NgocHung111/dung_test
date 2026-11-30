@@ -25,6 +25,7 @@ a{display:block;text-align:center;margin-top:16px;color:#4268de}
 @media(max-width:500px){.grid{grid-template-columns:1fr}}
 </style></head><body><section class="card">
 <h1>Kiểm thử GaitWatch</h1><p class="muted" id="ip"></p>
+<p class="muted">CSV có cột leg_ground_angle_deg sau khi hiệu chuẩn đứng thẳng; cột sẽ để trống trước khi hiệu chuẩn hoàn tất.</p>
 <div class="grid"><div><div class="muted">Số bước</div><div class="metric" id="steps">0</div></div>
 <div><div class="muted">Trạng thái</div><div class="metric" id="state">Sẵn sàng</div></div></div>
 <label for="test">Bài kiểm tra</label><select id="test">
@@ -165,7 +166,6 @@ void TestServer::stopTest()
         logFile.close();
     }
     testActive = false;
-    countingEnabled = true;
 }
 
 void TestServer::handleStart()

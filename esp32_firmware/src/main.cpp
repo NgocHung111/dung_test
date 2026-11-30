@@ -32,7 +32,6 @@ constexpr float BATTERY_EMPTY_VOLTAGE = 3.2f;
 constexpr float BATTERY_FULL_VOLTAGE = 4.2f;
 constexpr uint8_t BATTERY_ADC_SAMPLE_COUNT = 8;
 constexpr unsigned long STEP_TELEMETRY_INTERVAL_MS = 1000UL;
-constexpr unsigned long DEVICE_HEARTBEAT_INTERVAL_MS = 15000UL;
 
 struct StepTelemetrySnapshot {
     uint32_t steps;
@@ -90,32 +89,17 @@ void onWiFiEvent(WiFiEvent_t event, WiFiEventInfo_t info)
 
 void setup() {
     Serial.begin(115200);
-    pinMode(BUTTON_PIN, INPUT_PULLUP);
-
-    bool clearSavedWiFiAtBoot = false;
-    if (digitalRead(BUTTON_PIN) == LOW) {
-        const unsigned long buttonHoldStartedAt = millis();
-        while (digitalRead(BUTTON_PIN) == LOW &&
-               millis() - buttonHoldStartedAt < 5000UL) {
-            delay(10);
-        }
-        clearSavedWiFiAtBoot =
-            millis() - buttonHoldStartedAt >= 5000UL;
-    }
-
     // Thêm 2 dòng này để chờ cổng Serial trên máy tính nhận diện chip
     unsigned long startMs = millis();
     while (!Serial && (millis() - startMs < 3000)) { delay(10); }
 
     Serial.println("\n=== HE THONG KHOI DONG ===");
-    if (clearSavedWiFiAtBoot) {
-        Serial.println("[Wi-Fi] Long press detected; clearing saved Wi-Fi credentials.");
-    }
     pinMode(BATTERY_ADC_PIN, INPUT);
     analogReadResolution(12);
     analogSetPinAttenuation(BATTERY_ADC_PIN, ADC_11db);
     pinMode(BUZZER_PIN, OUTPUT);
     digitalWrite(BUZZER_PIN, LOW);
+    pinMode(BUTTON_PIN, INPUT_PULLUP);
     resetPreferencesReady = resetPreferences.begin("gaitwatch", false);
     if (!resetPreferencesReady) {
         Serial.println("[RESET] Could not open persistent reset state.");
@@ -128,16 +112,12 @@ void setup() {
 
     WiFi.setAutoReconnect(false);
     WiFi.onEvent(onWiFiEvent);
-    if (wifiSetupPortal.begin(WIFI_SSID, WIFI_PASS, clearSavedWiFiAtBoot)) {
+    if (wifiSetupPortal.begin(WIFI_SSID, WIFI_PASS)) {
         Serial.println("Connecting to Wi-Fi. ESP32-C3 requires a 2.4 GHz network.");
         lastWiFiAttempt = millis();
         wifiConnectionStartedAt = lastWiFiAttempt;
     } else {
-        if (clearSavedWiFiAtBoot) {
-            Serial.println("Starting Wi-Fi setup after clearing saved credentials.");
-        } else {
-            Serial.println("No saved Wi-Fi network; starting the setup page.");
-        }
+        Serial.println("No saved Wi-Fi network; starting the setup page.");
         wifiSetupPortal.startPortal();
     }
     stepTelemetryQueue = xQueueCreate(1, sizeof(StepTelemetrySnapshot));
@@ -173,8 +153,7 @@ bool buttonPressed(unsigned long now)
     return false;
 }
 
-bool postTelemetry(JsonDocument& doc, const char* endpointPath,
-                   const char* description,
+bool postTelemetry(JsonDocument& doc, const char* description,
                    unsigned long timeoutMs, String& responseBody)
 {
     if (WiFi.status() != WL_CONNECTED) {
@@ -186,7 +165,7 @@ bool postTelemetry(JsonDocument& doc, const char* endpointPath,
     serializeJson(doc, payload);
     Serial.printf("[HTTP] Sending %s telemetry.\n", description);
 
-    const String endpoint = String(SERVER_URL) + endpointPath;
+    const String endpoint = String(SERVER_URL) + "/api/telemetry";
     Serial.printf("[HTTP] POST %s\n", endpoint.c_str());
 
     if (telemetryHttpMutex == nullptr ||
@@ -249,7 +228,7 @@ bool sendAlertToBackend()
     }
 
     String responseBody;
-    if (!postTelemetry(doc, "/api/telemetry", "fall alert", 65000, responseBody)) {
+    if (!postTelemetry(doc, "fall alert", 65000, responseBody)) {
         return false;
     }
 
@@ -291,22 +270,13 @@ bool sendStepUpdateToBackend(const StepTelemetrySnapshot& snapshot)
     }
 
     String responseBody;
-    if (!postTelemetry(doc, "/api/telemetry", "step update", 20000, responseBody)) {
+    if (!postTelemetry(doc, "step update", 20000, responseBody)) {
         return false;
     }
 
     Serial.printf("[TELEMETRY] Step update accepted by backend: %lu steps.\n",
                   static_cast<unsigned long>(snapshot.steps));
     return true;
-}
-
-bool sendDeviceHeartbeatToBackend()
-{
-    JsonDocument doc;
-    doc["device_id"] = DEVICE_PAIRING_CODE;
-    String responseBody;
-    return postTelemetry(
-        doc, "/api/device/heartbeat", "device heartbeat", 5000, responseBody);
 }
 
 bool readStepResetRevision(uint32_t& revision)
@@ -376,20 +346,12 @@ void stepTelemetryTask(void*)
     bool resetRevisionKnown =
         resetPreferencesReady && resetPreferences.isKey("reset_revision");
     unsigned long lastResetPoll = 0;
-    unsigned long lastHeartbeatAttemptAt = 0;
     for (;;) {
         const unsigned long now = millis();
         if (WiFi.status() == WL_CONNECTED &&
             now - lastResetPoll >= 3000UL) {
             lastResetPoll = now;
             pollStepResetCommand(lastResetRevision, resetRevisionKnown);
-        }
-
-        if (WiFi.status() == WL_CONNECTED &&
-            (lastHeartbeatAttemptAt == 0 ||
-             now - lastHeartbeatAttemptAt >= DEVICE_HEARTBEAT_INTERVAL_MS)) {
-            lastHeartbeatAttemptAt = now;
-            sendDeviceHeartbeatToBackend();
         }
 
         if (xQueueReceive(stepTelemetryQueue, &snapshot,
@@ -492,7 +454,18 @@ void loop() {
 
     IMUData data = imu.readData();
 
-    const bool stepDetected = stepCounter.processSample(data, now);
+    const String currentTestId = testServer.getTestId();
+    const bool isNonWalkingTest = testServer.isTestActive() &&
+        (currentTestId == "STANDING" ||
+         currentTestId == "STANDING_SHAKE" ||
+         currentTestId == "SITTING_SHAKE" ||
+         currentTestId == "SITTING_STILL" ||
+         currentTestId == "SITTING" ||
+         currentTestId == "LYING" ||
+         currentTestId == "LEG_SWING");
+    const bool stepDetected = isNonWalkingTest
+        ? false
+        : stepCounter.processSample(data, now);
     const FallState fallState = fallDetector.update(data, now);
     float legGroundAngleDegrees = 0.0f;
     const bool legGroundAngleValid =
