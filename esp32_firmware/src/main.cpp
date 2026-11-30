@@ -90,17 +90,32 @@ void onWiFiEvent(WiFiEvent_t event, WiFiEventInfo_t info)
 
 void setup() {
     Serial.begin(115200);
+    pinMode(BUTTON_PIN, INPUT_PULLUP);
+
+    bool clearSavedWiFiAtBoot = false;
+    if (digitalRead(BUTTON_PIN) == LOW) {
+        const unsigned long buttonHoldStartedAt = millis();
+        while (digitalRead(BUTTON_PIN) == LOW &&
+               millis() - buttonHoldStartedAt < 5000UL) {
+            delay(10);
+        }
+        clearSavedWiFiAtBoot =
+            millis() - buttonHoldStartedAt >= 5000UL;
+    }
+
     // Thêm 2 dòng này để chờ cổng Serial trên máy tính nhận diện chip
     unsigned long startMs = millis();
     while (!Serial && (millis() - startMs < 3000)) { delay(10); }
 
     Serial.println("\n=== HE THONG KHOI DONG ===");
+    if (clearSavedWiFiAtBoot) {
+        Serial.println("[Wi-Fi] Long press detected; clearing saved Wi-Fi credentials.");
+    }
     pinMode(BATTERY_ADC_PIN, INPUT);
     analogReadResolution(12);
     analogSetPinAttenuation(BATTERY_ADC_PIN, ADC_11db);
     pinMode(BUZZER_PIN, OUTPUT);
     digitalWrite(BUZZER_PIN, LOW);
-    pinMode(BUTTON_PIN, INPUT_PULLUP);
     resetPreferencesReady = resetPreferences.begin("gaitwatch", false);
     if (!resetPreferencesReady) {
         Serial.println("[RESET] Could not open persistent reset state.");
@@ -113,12 +128,16 @@ void setup() {
 
     WiFi.setAutoReconnect(false);
     WiFi.onEvent(onWiFiEvent);
-    if (wifiSetupPortal.begin(WIFI_SSID, WIFI_PASS)) {
+    if (wifiSetupPortal.begin(WIFI_SSID, WIFI_PASS, clearSavedWiFiAtBoot)) {
         Serial.println("Connecting to Wi-Fi. ESP32-C3 requires a 2.4 GHz network.");
         lastWiFiAttempt = millis();
         wifiConnectionStartedAt = lastWiFiAttempt;
     } else {
-        Serial.println("No saved Wi-Fi network; starting the setup page.");
+        if (clearSavedWiFiAtBoot) {
+            Serial.println("Starting Wi-Fi setup after clearing saved credentials.");
+        } else {
+            Serial.println("No saved Wi-Fi network; starting the setup page.");
+        }
         wifiSetupPortal.startPortal();
     }
     stepTelemetryQueue = xQueueCreate(1, sizeof(StepTelemetrySnapshot));

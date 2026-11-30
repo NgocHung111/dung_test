@@ -138,19 +138,40 @@ constexpr char SETUP_PAGE[] PROGMEM = R"rawliteral(
 }
 
 bool WiFiSetupPortal::begin(const char* fallbackSsid,
-                            const char* fallbackPassword)
+                            const char* fallbackPassword,
+                            bool clearSavedCredentials)
 {
     preferencesReady = preferences.begin(PREFERENCES_NAMESPACE, false);
     if (!preferencesReady) {
         Serial.println("ERROR: Could not open Wi-Fi settings storage.");
-        ssid = fallbackSsid;
-        password = fallbackPassword;
+        ssid = clearSavedCredentials ? "" : fallbackSsid;
+        password = clearSavedCredentials ? "" : fallbackPassword;
     } else {
-        ssid = preferences.getString("ssid", fallbackSsid);
-        password = preferences.getString("password", fallbackPassword);
+        if (clearSavedCredentials) {
+            bool credentialsRemoved = true;
+            if (preferences.isKey("ssid") && !preferences.remove("ssid")) {
+                credentialsRemoved = false;
+            }
+            if (preferences.isKey("password") &&
+                !preferences.remove("password")) {
+                credentialsRemoved = false;
+            }
+            if (!credentialsRemoved) {
+                Serial.println("ERROR: Could not remove saved Wi-Fi credentials.");
+            }
+            ssid = "";
+            password = "";
+        } else {
+            ssid = preferences.getString("ssid", fallbackSsid);
+            password = preferences.getString("password", fallbackPassword);
+        }
     }
 
     registerRoutes();
+    if (clearSavedCredentials) {
+        return false;
+    }
+
     const bool configured =
         ssid.length() > 0 && ssid != "YOUR_WIFI_NAME";
     if (configured) {

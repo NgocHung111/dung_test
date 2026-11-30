@@ -39,6 +39,15 @@ Nếu ESP32 chưa kết nối được Wi-Fi đã lưu, trang `192.168.4.1` ch�
 cấu hình mạng. Sau khi lưu Wi-Fi và ESP32 kết nối thành công, hãy dùng địa chỉ
 `192.168.x.x` được in trong Serial Monitor cho web test.
 
+## Xóa Wi-Fi đã lưu
+
+Tắt nguồn ESP32, giữ nút trên thiết bị rồi bật nguồn. Giữ nút ít nhất 5 giây
+trong lúc khởi động để xóa SSID/mật khẩu đã lưu và mở lại trang cấu hình.
+Kết nối điện thoại với mạng `GaitWatch-Setup` (mật khẩu `GaitWatch2026!`),
+rồi mở `http://192.168.4.1`. Thao tác này chỉ xóa thông tin Wi-Fi; trạng thái
+reset bước trên dashboard vẫn được giữ nguyên. Nhấn nút bình thường khi thiết
+bị đang chạy vẫn dùng để hủy cảnh báo té ngã.
+
 ## Chạy một bài test
 
 1. Chọn bài `WALK_10`, `WALK_20`, `WALK_50` hoặc hoạt động cần kiểm tra.

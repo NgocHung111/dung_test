@@ -8,7 +8,8 @@
 
 class WiFiSetupPortal {
 public:
-    bool begin(const char* fallbackSsid, const char* fallbackPassword);
+    bool begin(const char* fallbackSsid, const char* fallbackPassword,
+               bool clearSavedCredentials = false);
     bool startPortal();
     bool handleClient();
     void connect();
